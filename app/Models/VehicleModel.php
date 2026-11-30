@@ -17,7 +17,7 @@ class VehicleModel extends Model
     public const SPEC_COLUMNS = ['battery_kwh', 'ac_kw', 'dc_kw', 'range_km'];
 
     protected $fillable = [
-        'vehicle_brand_id', 'name', 'is_active',
+        'vehicle_brand_id', 'name', 'body_type', 'seats', 'is_active',
         'battery_kwh', 'ac_kw', 'dc_kw', 'range_km',
     ];
 
@@ -25,7 +25,7 @@ class VehicleModel extends Model
     {
         return [
             'is_active' => 'boolean',
-            'battery_kwh' => 'decimal:1',
+            'battery_kwh' => 'decimal:2',
             'ac_kw' => 'decimal:1',
             'dc_kw' => 'decimal:1',
             'range_km' => 'integer',

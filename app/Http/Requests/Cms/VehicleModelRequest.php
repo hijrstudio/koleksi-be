@@ -40,8 +40,10 @@ class VehicleModelRequest extends FormRequest
     {
         $data = [];
 
-        if (is_string($name = $this->input('name'))) {
-            $data['name'] = preg_replace('/\s+/u', ' ', trim($name));
+        foreach (['name', 'body_type', 'seats'] as $field) {
+            if (is_string($value = $this->input($field))) {
+                $data[$field] = preg_replace('/\s+/u', ' ', trim($value));
+            }
         }
 
         foreach (VehicleModel::SPEC_COLUMNS as $field) {
@@ -68,8 +70,11 @@ class VehicleModelRequest extends FormRequest
                     ->where('vehicle_brand_id', (int) $this->input('vehicle_brand_id'))
                     ->ignore($this->vehicleModel()),
             ],
+            'body_type' => ['nullable', 'string', 'max:80'],
+            // "5", "6 / 7", "5 / 6 / 7"
+            'seats' => ['nullable', 'string', 'max:20', 'regex:/^\d{1,2}( ?\/ ?\d{1,2})*$/'],
             'is_active' => ['required', 'boolean'],
-            'battery_kwh' => ['nullable', $specsWith, 'numeric', 'decimal:0,1', 'gt:0', 'max:'.self::MAX_BATTERY_KWH],
+            'battery_kwh' => ['nullable', $specsWith, 'numeric', 'decimal:0,2', 'gt:0', 'max:'.self::MAX_BATTERY_KWH],
             'ac_kw' => ['nullable', $specsWith, 'numeric', 'decimal:0,1', 'gt:0', 'max:'.self::MAX_AC_KW],
             'dc_kw' => ['nullable', 'numeric', 'decimal:0,1', 'gt:0', 'max:'.self::MAX_DC_KW],
             'range_km' => ['nullable', $specsWith, 'integer', 'min:1', 'max:'.self::MAX_RANGE_KM],
@@ -105,6 +110,8 @@ class VehicleModelRequest extends FormRequest
         $data = [
             'vehicle_brand_id' => (int) $this->validated('vehicle_brand_id'),
             'name' => $this->validated('name'),
+            'body_type' => $this->validated('body_type') ?: null,
+            'seats' => $this->validated('seats') ?: null,
             'is_active' => (bool) $this->validated('is_active'),
         ];
 
@@ -121,6 +128,8 @@ class VehicleModelRequest extends FormRequest
         return [
             'vehicle_brand_id' => 'merek',
             'name' => 'tipe',
+            'body_type' => 'jenis',
+            'seats' => 'jumlah kursi',
             'is_active' => 'status',
             'battery_kwh' => 'baterai (kWh)',
             'ac_kw' => 'AC maks. (kW)',

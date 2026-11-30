@@ -11,7 +11,7 @@
     $specValue = fn ($value) => $value === null ? '' : (str_contains((string) $value, '.') ? rtrim(rtrim((string) $value, '0'), '.') : (string) $value);
 
     $specFields = [
-        ['name' => 'battery_kwh', 'label' => 'Baterai', 'unit' => 'kWh', 'step' => '0.1', 'max' => VehicleModelRequest::MAX_BATTERY_KWH, 'placeholder' => '72.6', 'hint' => null],
+        ['name' => 'battery_kwh', 'label' => 'Baterai', 'unit' => 'kWh', 'step' => '0.01', 'max' => VehicleModelRequest::MAX_BATTERY_KWH, 'placeholder' => '72.6', 'hint' => null],
         ['name' => 'ac_kw', 'label' => 'AC (maks.)', 'unit' => 'kW', 'step' => '0.1', 'max' => VehicleModelRequest::MAX_AC_KW, 'placeholder' => '11', 'hint' => null],
         ['name' => 'dc_kw', 'label' => 'DC (maks.)', 'unit' => 'kW', 'step' => '0.1', 'max' => VehicleModelRequest::MAX_DC_KW, 'placeholder' => '220', 'hint' => 'Kosongkan jika tidak mendukung DC fast charging (tampil "–").'],
         ['name' => 'range_km', 'label' => 'Jangkauan', 'unit' => 'km', 'step' => '1', 'max' => VehicleModelRequest::MAX_RANGE_KM, 'placeholder' => '451', 'hint' => null],
@@ -57,11 +57,34 @@
 
                 <!-- Tipe -->
                 <div>
-                    <label for="name" class="{{ $labelClass }}">Jenis / Tipe<span class="text-error-500">*</span></label>
+                    <label for="name" class="{{ $labelClass }}">Tipe<span class="text-error-500">*</span></label>
                     <input type="text" id="name" name="name" required maxlength="{{ VehicleModelRequest::MAX_NAME_LENGTH }}"
                         value="{{ old('name', $model->name) }}" placeholder="Ioniq 5"
                         class="{{ $inputClass }} {{ $borderClass('name') }}" />
                     @error('name')
+                        <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- Jenis kendaraan -->
+                <div>
+                    <label for="body_type" class="{{ $labelClass }}">Jenis kendaraan</label>
+                    <input type="text" id="body_type" name="body_type" maxlength="80"
+                        value="{{ old('body_type', $model->body_type) }}" placeholder="Compact SUV EV"
+                        class="{{ $inputClass }} {{ $borderClass('body_type') }}" />
+                    @error('body_type')
+                        <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- Jumlah kursi -->
+                <div>
+                    <label for="seats" class="{{ $labelClass }}">Jumlah kursi</label>
+                    <input type="text" id="seats" name="seats" maxlength="20"
+                        value="{{ old('seats', $model->seats) }}" placeholder="5 atau 6 / 7"
+                        class="{{ $inputClass }} {{ $borderClass('seats') }}" />
+                    <p class="mt-1.5 text-theme-xs text-gray-500 dark:text-gray-400">Beberapa konfigurasi dipisah garis miring, mis. 6 / 7.</p>
+                    @error('seats')
                         <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p>
                     @enderror
                 </div>

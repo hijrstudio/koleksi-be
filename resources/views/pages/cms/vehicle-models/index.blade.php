@@ -3,7 +3,8 @@
 @php
     $inputClass = 'shadow-theme-xs focus:border-brand-300 focus:ring-brand-500/10 dark:focus:border-brand-800 h-11 rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 placeholder:text-gray-400 focus:ring-3 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30';
     // 72.6 -> "72,6 kWh", 11.0 -> "11 kW"
-    $num = fn ($value, string $unit) => $value === null ? null : str_replace(',0', '', number_format((float) $value, 1, ',', '.')).' '.$unit;
+    // Maks. 2 desimal tanpa nol di belakang: 72,60 → 72,6 · 11,00 → 11 · 38,88 tetap
+    $num = fn ($value, string $unit) => $value === null ? null : rtrim(rtrim(number_format((float) $value, 2, ',', '.'), '0'), ',').' '.$unit;
 @endphp
 
 @section('content')
@@ -60,7 +61,7 @@
             <table class="min-w-full">
                 <thead>
                     <tr class="border-b border-gray-100 dark:border-gray-800">
-                        @foreach (['Merek', 'Jenis / Tipe', 'Baterai', 'AC (maks.)', 'DC (maks.)', 'Jangkauan', 'EV Garage', 'Status', 'Terakhir diubah', ''] as $heading)
+                        @foreach (['Merek', 'Tipe', 'Baterai', 'AC (maks.)', 'DC (maks.)', 'Jangkauan', 'EV Garage', 'Status', 'Terakhir diubah', ''] as $heading)
                             <th class="px-5 py-3 text-left text-theme-xs font-medium whitespace-nowrap text-gray-500 dark:text-gray-400">{{ $heading }}</th>
                         @endforeach
                     </tr>
@@ -75,7 +76,12 @@
                                     <p class="text-theme-xs font-normal text-gray-400">merek nonaktif</p>
                                 @endunless
                             </td>
-                            <td class="px-5 py-4 text-theme-sm text-gray-700 dark:text-gray-300">{{ $model->name }}</td>
+                            <td class="px-5 py-4 text-theme-sm text-gray-700 dark:text-gray-300">
+                                {{ $model->name }}
+                                @if ($model->body_type || $model->seats)
+                                    <p class="text-theme-xs text-gray-500 dark:text-gray-400">{{ collect([$model->body_type, $model->seats ? $model->seats.' kursi' : null])->filter()->implode(' · ') }}</p>
+                                @endif
+                            </td>
                             <td class="px-5 py-4 text-theme-sm whitespace-nowrap text-gray-500 dark:text-gray-400">{{ $num($model->battery_kwh, 'kWh') ?? '-' }}</td>
                             <td class="px-5 py-4 text-theme-sm whitespace-nowrap text-gray-500 dark:text-gray-400">{{ $num($model->ac_kw, 'kW') ?? '-' }}</td>
                             <td class="px-5 py-4 text-theme-sm whitespace-nowrap text-gray-500 dark:text-gray-400">{{ $num($model->dc_kw, 'kW') ?? '–' }}</td>

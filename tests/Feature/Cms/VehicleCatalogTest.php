@@ -144,7 +144,7 @@ test('model can be created with specs (comma decimals accepted)', function () {
 
     expect($model)
         ->name->toBe('Ioniq 5')
-        ->battery_kwh->toBe('72.6')
+        ->battery_kwh->toBe('72.60')
         ->ac_kw->toBe('11.0')
         ->dc_kw->toBe('220.0')
         ->range_km->toBe(451)
@@ -183,7 +183,9 @@ test('model validation rejects invalid input', function (Closure $overrides, str
     'unknown brand' => [fn () => ['vehicle_brand_id' => 999], 'vehicle_brand_id'],
     'partial specs' => [fn () => ['battery_kwh' => '', 'ac_kw' => ''], 'battery_kwh'],
     'dc without base specs' => [fn () => ['battery_kwh' => '', 'ac_kw' => '', 'range_km' => ''], 'range_km'],
-    'two decimals' => [fn () => ['battery_kwh' => '72.65'], 'battery_kwh'],
+    'three decimals' => [fn () => ['battery_kwh' => '72.655'], 'battery_kwh'],
+    'seats not a number' => [fn () => ['seats' => 'tujuh'], 'seats'],
+    'body type too long' => [fn () => ['body_type' => str_repeat('a', 81)], 'body_type'],
     'negative' => [fn () => ['ac_kw' => '-1'], 'ac_kw'],
     'too large' => [fn () => ['range_km' => '99999'], 'range_km'],
     'not numeric' => [fn () => ['dc_kw' => 'abc'], 'dc_kw'],
@@ -206,4 +208,19 @@ test('model used by a member keeps its brand and cannot be deleted', function ()
 
     $this->actingAs($this->admin)->delete(route('vehicle-models.destroy', $model))->assertSessionHas('error');
     expect($model->fresh())->not->toBeNull();
+});
+
+test('model stores body type, seats and a two-decimal battery', function () {
+    $brand = VehicleBrand::factory()->create();
+
+    $this->actingAs($this->admin)->post(route('vehicle-models.store'), modelPayload($brand, [
+        'body_type' => '  Compact   SUV EV ', 'seats' => '6 / 7', 'battery_kwh' => '38,88',
+    ]))->assertSessionHasNoErrors();
+
+    $model = VehicleModel::firstOrFail();
+    expect($model->body_type)->toBe('Compact SUV EV')
+        ->and($model->seats)->toBe('6 / 7')
+        ->and((string) $model->battery_kwh)->toBe('38.88');
+
+    $this->actingAs($this->admin)->get(route('vehicle-models.index'))->assertOk()->assertSee('Compact SUV EV · 6 / 7 kursi');
 });
