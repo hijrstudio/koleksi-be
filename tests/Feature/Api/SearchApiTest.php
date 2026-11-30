@@ -6,7 +6,9 @@ use App\Models\EventCategory;
 use App\Models\GuideArticle;
 use App\Models\GuideCategory;
 use App\Models\GuideVideo;
+use App\Models\Member;
 use App\Models\News;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 
@@ -80,4 +82,52 @@ test('wildcards in the keyword are treated as text', function () {
 test('unpublishing content removes it from new searches', function () {
     $this->news->update(['status' => ContentStatus::Draft]);
     search(['q' => 'harga baterai', 'type' => 'news'])->assertJsonPath('meta.total', 0);
+});
+
+test('news and articles are also found by member or admin author name', function () {
+    $writer = Member::factory()->create(['no_lambung' => 9, 'nama_lengkap' => 'Raden Wijaya Kusuma', 'nama_panggilan' => 'Raden']);
+    $news = News::factory()->byMember($writer)->published()->create(['title' => ['id' => 'Tur mobil listrik Bali', 'en' => 'Bali EV tour'], 'published_at' => now()]);
+    $admin = User::factory()->create(['name' => 'Redaksi Koleksi']);
+    $article = GuideArticle::factory()->published()->for(GuideCategory::factory()->published()->create(), 'category')
+        ->create(['title' => ['id' => 'Tips charging', 'en' => 'Charging tips'], 'published_at' => now()]);
+    $article->setAuthorUser($admin->id)->save();
+
+    search(['q' => 'kusuma'])->assertOk()
+        ->assertJsonPath('total', 1)
+        ->assertJsonPath('data.0.items.0.slug', $news->slug)
+        ->assertJsonPath('data.0.items.0.author', 'Raden');
+    search(['q' => 'redaksi', 'type' => 'article'])->assertOk()
+        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.slug', $article->slug)
+        ->assertJsonPath('data.0.author', 'Redaksi Koleksi');
+});
+
+test('content is searched too, with a snippet around the keyword, and title matches come first', function () {
+    $inBody = GuideArticle::factory()->published()->for(GuideCategory::factory()->published()->create(), 'category')->create([
+        'title' => ['id' => 'Panduan perawatan rutin', 'en' => 'Routine care'],
+        'content' => ['id' => '<p>'.str_repeat('Kalimat pembuka yang panjang. ', 12).'Gunakan <strong>regenerative braking</strong> &amp; hemat.</p>', 'en' => '<p>Use regenerative braking.</p>'],
+        'published_at' => now()->subDay(),
+    ]);
+
+    search(['q' => 'regenerative', 'type' => 'article'])->assertOk()
+        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.slug', $inBody->slug)
+        ->assertJsonPath('data.0.excerpt', fn (string $e) => str_contains($e, 'regenerative braking & hemat') && ! str_contains($e, '<'));
+
+    // Judul yang cocok di atas isi yang cocok (walau lebih lama). Hasil per kata kunci di-cache 2 menit.
+    Cache::flush();
+    GuideArticle::factory()->published()->for(GuideCategory::factory()->published()->create(), 'category')
+        ->create(['title' => ['id' => 'Regenerative braking dijelaskan', 'en' => 'Regen explained'], 'published_at' => now()->subYear()]);
+    search(['q' => 'regenerative', 'type' => 'article'])->assertJsonPath('meta.total', 2)
+        ->assertJsonPath('data.0.title', 'Regenerative braking dijelaskan');
+
+    // Kata kunci 2 huruf tidak mencari di isi (terlalu umum)
+    search(['q' => 'ga', 'type' => 'article'])->assertJsonPath('meta.total', 0);
+});
+
+test('events are found by description and location', function () {
+    search(['q' => 'jakarta', 'type' => 'event'])->assertOk()->assertJsonPath('meta.total', 1);
+    $this->event->update(['description' => ['id' => '<p>Diskusi seputar SPKLU ultra cepat.</p>', 'en' => '<p>Ultra fast chargers.</p>']]);
+    search(['q' => 'ultra cepat', 'type' => 'event'])->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.excerpt', 'Diskusi seputar SPKLU ultra cepat.');
 });
