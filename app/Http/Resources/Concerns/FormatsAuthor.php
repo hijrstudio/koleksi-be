@@ -2,22 +2,18 @@
 
 namespace App\Http\Resources\Concerns;
 
+use App\Support\AuthorLabel;
+
 /**
  * Nama penulis konten (model dengan trait HasAuthor) untuk website.
  * Relasi authorMember & authorUser harus sudah di-eager load oleh pemanggil (hindari N+1).
  */
 trait FormatsAuthor
 {
-    /** "Nama Lengkap (KOLEKSI 104)" untuk member, nama admin untuk user CMS. */
+    /** "Nama Lengkap (KOLEKSI 104)" untuk member, "KOLEKSI" untuk admin CMS (lihat AuthorLabel). */
     protected function authorLabel(): ?string
     {
-        if ($this->author_member_id !== null) {
-            $member = $this->authorMember;
-
-            return $member ? "{$member->nama_lengkap} (KOLEKSI {$member->no_lambung})" : null;
-        }
-
-        return $this->authorUser?->name;
+        return AuthorLabel::for($this->resource);
     }
 
     protected function authorLoaded(): bool

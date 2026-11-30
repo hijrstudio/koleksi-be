@@ -47,8 +47,8 @@ class GuideArticleController extends Controller
                 $q->where(function (Builder $q) use ($search, $like) {
                     JsonSearch::orWhereLike($q, ['title->id', 'title->en'], $search);
 
-                    $q->orWhereHas('authorMember', fn (Builder $m) => $m->where('nama_lengkap', 'like', $like))
-                        ->orWhereHas('authorUser', fn (Builder $u) => $u->where('name', 'like', $like));
+                    // Penulis member; nama akun admin tidak dicari (di website tampil sebagai "KOLEKSI")
+                    $q->orWhereHas('authorMember', fn (Builder $m) => $m->where('nama_lengkap', 'like', $like));
                 });
             })
             ->orderBy('published_at', $direction)

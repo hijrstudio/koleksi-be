@@ -3,6 +3,7 @@
 use App\Enums\NewsCategory;
 use App\Models\Member;
 use App\Models\News;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 
@@ -168,4 +169,22 @@ test('ev news cards carry the summary and source link instead of the internal au
     // Homepage (latest) juga membawa link sumber
     $this->withToken('test-token')->getJson(route('api.v1.news.latest'))
         ->assertOk()->assertJsonFragment(['url' => 'https://www.kompas.com/berita-ev']);
+});
+
+test('admin authors show as KOLEKSI on the website, members with their number', function () {
+    $admin = User::factory()->create(['name' => 'Super Admin']);
+    $byAdmin = News::factory()->published()->create(['category' => NewsCategory::Coverage, 'published_at' => now()]);
+    $byAdmin->setAuthorUser($admin->id)->save();
+    $member = Member::factory()->create(['no_lambung' => 104, 'nama_lengkap' => 'Sari Dewi']);
+    $byMember = News::factory()->byMember($member)->published()->create(['category' => NewsCategory::Coverage, 'published_at' => now()->subDay()]);
+
+    $res = $this->withToken('test-token')->getJson(route('api.v1.news.index'))->assertOk();
+    $authors = collect($res->json('data'))->pluck('author', 'slug');
+
+    expect($authors[$byAdmin->slug])->toBe('KOLEKSI')
+        ->and($authors[$byMember->slug])->toBe('Sari Dewi (KOLEKSI 104)')
+        ->and($res->getContent())->not->toContain('Super Admin');
+
+    // Nama akun admin tidak bisa dipakai mencari
+    $this->withToken('test-token')->getJson(route('api.v1.news.index', ['search' => 'super admin']))->assertJsonCount(0, 'data');
 });

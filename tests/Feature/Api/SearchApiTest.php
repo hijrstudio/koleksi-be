@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ContentStatus;
+use App\Enums\NewsCategory;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\GuideArticle;
@@ -84,9 +85,12 @@ test('unpublishing content removes it from new searches', function () {
     search(['q' => 'harga baterai', 'type' => 'news'])->assertJsonPath('meta.total', 0);
 });
 
-test('news and articles are also found by member or admin author name', function () {
+test('news and articles are found by member author name; admin authors show as KOLEKSI and are not searchable by account name', function () {
     $writer = Member::factory()->create(['no_lambung' => 9, 'nama_lengkap' => 'Raden Wijaya Kusuma', 'nama_panggilan' => 'Raden']);
-    $news = News::factory()->byMember($writer)->published()->create(['title' => ['id' => 'Tur mobil listrik Bali', 'en' => 'Bali EV tour'], 'published_at' => now()]);
+    $news = News::factory()->byMember($writer)->published()->create([
+        'category' => NewsCategory::Coverage,   // bukan Berita EV (penulisnya = penulis di media sumber)
+        'title' => ['id' => 'Tur mobil listrik Bali', 'en' => 'Bali EV tour'], 'published_at' => now(),
+    ]);
     $admin = User::factory()->create(['name' => 'Redaksi Koleksi']);
     $article = GuideArticle::factory()->published()->for(GuideCategory::factory()->published()->create(), 'category')
         ->create(['title' => ['id' => 'Tips charging', 'en' => 'Charging tips'], 'published_at' => now()]);
@@ -95,11 +99,12 @@ test('news and articles are also found by member or admin author name', function
     search(['q' => 'kusuma'])->assertOk()
         ->assertJsonPath('total', 1)
         ->assertJsonPath('data.0.items.0.slug', $news->slug)
-        ->assertJsonPath('data.0.items.0.author', 'Raden');
-    search(['q' => 'redaksi', 'type' => 'article'])->assertOk()
-        ->assertJsonPath('meta.total', 1)
+        ->assertJsonPath('data.0.items.0.author', 'Raden Wijaya Kusuma (KOLEKSI 9)');
+    // Nama akun admin tidak tampil & tidak bisa dicari; penulisnya tampil "KOLEKSI"
+    search(['q' => 'redaksi', 'type' => 'article'])->assertOk()->assertJsonPath('meta.total', 0);
+    search(['q' => 'charging tips', 'type' => 'article'])->assertOk()
         ->assertJsonPath('data.0.slug', $article->slug)
-        ->assertJsonPath('data.0.author', 'Redaksi Koleksi');
+        ->assertJsonPath('data.0.author', 'KOLEKSI');
 });
 
 test('content is searched too, with a snippet around the keyword, and title matches come first', function () {

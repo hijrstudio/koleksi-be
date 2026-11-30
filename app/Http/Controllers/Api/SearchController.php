@@ -7,6 +7,7 @@ use App\Models\Event;
 use App\Models\GuideArticle;
 use App\Models\GuideVideo;
 use App\Models\News;
+use App\Support\AuthorLabel;
 use App\Support\JsonSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -22,8 +23,8 @@ use Illuminate\Validation\Rule;
  *   GET /search?q=&type=news&page=2&lang=id   satu jenis, per halaman
  *
  * Yang dicari (ID & EN, tidak peka huruf besar-kecil):
- *   berita  : judul, isi, nama penulis (member / admin), media & penulis sumber (berita EV)
- *   artikel : judul, isi, nama penulis (member / admin)
+ *   berita  : judul, isi, nama penulis member, media & penulis sumber (berita EV)
+ *   artikel : judul, isi, nama penulis member  (penulis admin tampil "KOLEKSI", nama akunnya tidak dicari)
  *   kegiatan: judul, deskripsi, lokasi
  *   video   : judul
  * Isi hanya dicari untuk kata kunci >= 3 huruf (kata 2 huruf ada di hampir semua isi). Judul yang cocok tampil
@@ -93,7 +94,7 @@ class SearchController extends Controller
 
     private function query(string $type, string $term): Builder
     {
-        $authors = ['authorMember:id,nama_lengkap,nama_panggilan', 'authorUser:id,name'];
+        $authors = ['authorMember:id,nama_lengkap,nama_panggilan,no_lambung', 'authorUser:id,name'];
         $base = match ($type) {
             'news' => News::query()->published()->with($authors)
                 ->select(['id', 'slug', 'category', 'title', 'summary', 'content', 'image', 'published_at', 'source_url', 'source_name',
@@ -116,10 +117,9 @@ class SearchController extends Controller
                 JsonSearch::orWhereLike($q, ['content->id', 'content->en'], $term);
             }
             if (in_array($type, ['news', 'article'], true)) {
-                // Penulis: member (nama lengkap / panggilan) atau admin
+                // Penulis member (nama lengkap / panggilan). Nama akun admin tidak dicari: di website tampil "KOLEKSI".
                 $q->orWhereHas('authorMember', fn (Builder $m) => $m->where(fn (Builder $n) => $n
-                    ->whereRaw('lower(nama_lengkap) like ?', [$like])->orWhereRaw('lower(nama_panggilan) like ?', [$like])))
-                    ->orWhereHas('authorUser', fn (Builder $u) => $u->whereRaw('lower(name) like ?', [$like]));
+                    ->whereRaw('lower(nama_lengkap) like ?', [$like])->orWhereRaw('lower(nama_panggilan) like ?', [$like])));
             }
             if ($type === 'news') {
                 $q->orWhereRaw('lower(source_name) like ?', [$like])->orWhereRaw('lower(source_author) like ?', [$like]);
@@ -178,10 +178,8 @@ class SearchController extends Controller
     private function item(string $type, Model $m, string $lang, string $term): array
     {
         $text = fn (?array $value) => (string) ($value[$lang] ?? $value['id'] ?? '');
-        // Penulis tampil di kartu (member: nama panggilan bila ada)
-        $author = fn () => $m->authorMember
-            ? ($m->authorMember->nama_panggilan ?: $m->authorMember->nama_lengkap)
-            : $m->authorUser?->name;
+        // Penulis di kartu, sama dengan kartu berita / artikel: member "Nama (KOLEKSI 104)", admin "KOLEKSI"
+        $author = fn () => AuthorLabel::for($m);
 
         return match ($type) {
             'news' => [
