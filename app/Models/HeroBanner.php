@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ContentStatus;
 use App\Enums\MediaType;
+use App\Models\Concerns\NormalizesTitle;
 use App\Models\Concerns\TracksAuthor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 
 class HeroBanner extends Model
 {
-    use HasFactory, TracksAuthor;
+    use HasFactory, NormalizesTitle, TracksAuthor;
 
     public const DISK = 'public';
 

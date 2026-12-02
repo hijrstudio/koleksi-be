@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ContentStatus;
 use App\Models\Concerns\HasYoutubeVideo;
+use App\Models\Concerns\NormalizesTitle;
 use App\Models\Concerns\TracksAuthor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
  */
 class EventVideo extends Model
 {
-    use HasFactory, HasYoutubeVideo, TracksAuthor;
+    use HasFactory, HasYoutubeVideo, NormalizesTitle, TracksAuthor;
 
     public const DISK = 'public';
 

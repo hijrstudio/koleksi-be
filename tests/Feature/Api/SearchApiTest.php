@@ -12,6 +12,7 @@ use App\Models\News;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -135,4 +136,39 @@ test('events are found by description and location', function () {
     $this->event->update(['description' => ['id' => '<p>Diskusi seputar SPKLU ultra cepat.</p>', 'en' => '<p>Ultra fast chargers.</p>']]);
     search(['q' => 'ultra cepat', 'type' => 'event'])->assertJsonPath('meta.total', 1)
         ->assertJsonPath('data.0.excerpt', 'Diskusi seputar SPKLU ultra cepat.');
+});
+
+test('a full title is found even if stored with double or invisible spaces, or typed with other punctuation', function () {
+    $article = GuideArticle::factory()->published()->for(GuideCategory::factory()->published()->create(), 'category')
+        ->create(['title' => ['id' => 'Placeholder', 'en' => 'Placeholder'], 'published_at' => now()]);
+    // Data lama (sebelum judul dirapikan otomatis): dua spasi & non-breaking space
+    DB::table('guide_articles')->where('id', $article->id)->update(['title' => json_encode([
+        'id' => "Mobil Listrik sebagai Power Bank Raksasa:  Cerita V2L,\u{00A0}Camping, dan Listrik Cadangan di Rumah",
+        'en' => 'EV as a giant power bank',
+    ])]);
+
+    foreach ([
+        'Mobil Listrik sebagai Power Bank Raksasa: Cerita V2L, Camping, dan Listrik Cadangan di Rumah',
+        'Power Bank Raksasa - Cerita V2L Camping',
+        "Mobil  Listrik\u{00A0}sebagai Power Bank",
+    ] as $q) {
+        Cache::flush();
+        search(['q' => $q, 'type' => 'article'])->assertOk()
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.0.slug', $article->slug);
+    }
+
+    // Semua kata harus ada di judul: kata yang tidak ada → tidak ketemu
+    Cache::flush();
+    search(['q' => 'Power Bank Raksasa Motor', 'type' => 'article'])->assertJsonPath('meta.total', 0);
+});
+
+test('titles are squished when saved and the migration cleans stored ones', function () {
+    $news = News::factory()->published()->create(['title' => ['id' => "  Judul\u{00A0}dengan   spasi\u{200B} ganda ", 'en' => "Title\twith  spaces"]]);
+    expect($news->fresh()->title)->toBe(['id' => 'Judul dengan spasi ganda', 'en' => 'Title with spaces']);
+
+    DB::table('news')->where('id', $news->id)->update(['title' => json_encode(['id' => 'A  B', 'en' => 'C'])]);
+    $migration = require database_path('migrations/2026_12_02_090000_squish_content_titles.php');
+    $migration->up();
+    expect($news->fresh()->title)->toBe(['id' => 'A B', 'en' => 'C']);
 });

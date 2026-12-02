@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ContentStatus;
 use App\Enums\EventPhase;
 use App\Models\Concerns\HasUniqueSlug;
+use App\Models\Concerns\NormalizesTitle;
 use App\Models\Concerns\TracksAuthor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -16,7 +17,7 @@ use Illuminate\Support\Facades\Storage;
 
 class Event extends Model
 {
-    use HasFactory, HasUniqueSlug, TracksAuthor;
+    use HasFactory, HasUniqueSlug, NormalizesTitle, TracksAuthor;
 
     public const DISK = 'public';
 

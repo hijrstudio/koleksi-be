@@ -7,6 +7,7 @@ use App\Enums\NewsCategory;
 use App\Models\Concerns\HasAuthor;
 use App\Models\Concerns\HasRichContent;
 use App\Models\Concerns\HasUniqueSlug;
+use App\Models\Concerns\NormalizesTitle;
 use App\Models\Concerns\TracksAuthor;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class News extends Model
 {
-    use HasAuthor, HasFactory, HasRichContent, HasUniqueSlug, TracksAuthor;
+    use HasAuthor, HasFactory, HasRichContent, HasUniqueSlug, NormalizesTitle, TracksAuthor;
 
     public const DISK = 'public';
 

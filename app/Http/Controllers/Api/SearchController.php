@@ -9,6 +9,7 @@ use App\Models\GuideVideo;
 use App\Models\News;
 use App\Support\AuthorLabel;
 use App\Support\JsonSearch;
+use App\Support\Text;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -51,7 +52,8 @@ class SearchController extends Controller
             'page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
-        $term = preg_replace('/\s+/u', ' ', trim($params['q']));
+        // Spasi ganda / tak terlihat dirapikan, sama seperti judul yang disimpan (Text::squish)
+        $term = Text::squish($params['q']);
         $lang = $params['lang'] ?? 'id';
         $type = $params['type'] ?? null;
         $page = (int) ($params['page'] ?? 1);
@@ -112,6 +114,10 @@ class SearchController extends Controller
 
         return $base->where(function (Builder $q) use ($type, $term, $like, $withContent) {
             JsonSearch::orWhereLike($q, ['title->id', 'title->en'], $term);
+            // Judul juga cocok bila SEMUA kata kunci ada di dalamnya (tanda baca / spasi berbeda tetap ketemu)
+            if ($words = $this->titleWordsSql($q, $term)) {
+                $q->orWhereRaw($words[0], $words[1]);
+            }
 
             if ($withContent && in_array($type, ['news', 'article'], true)) {
                 JsonSearch::orWhereLike($q, ['content->id', 'content->en'], $term);
@@ -138,10 +144,10 @@ class SearchController extends Controller
     {
         $grammar = $query->getQuery()->getGrammar();
         $like = JsonSearch::likePattern($term);
-        $query->orderByRaw(
-            'CASE WHEN lower('.$grammar->wrap('title->id').') like ? OR lower('.$grammar->wrap('title->en').') like ? THEN 0 ELSE 1 END',
-            [$like, $like],
-        );
+        $phrase = 'lower('.$grammar->wrap('title->id').') like ? OR lower('.$grammar->wrap('title->en').') like ?';
+        // Urutan: frasa utuh di judul → semua kata di judul → cocok di isi / penulis / lainnya
+        [$wordsSql, $wordsBindings] = $this->titleWordsSql($query, $term) ?? ['1 = 0', []];
+        $query->orderByRaw("CASE WHEN {$phrase} THEN 0 WHEN {$wordsSql} THEN 1 ELSE 2 END", [$like, $like, ...$wordsBindings]);
 
         return match ($type) {
             'news' => $query->orderByNewsDate(),
@@ -149,6 +155,31 @@ class SearchController extends Controller
             'event' => $query->orderByDesc('start_date')->orderByDesc('id'),
             'video' => $query->orderByDesc('id'),
         };
+    }
+
+    /**
+     * "(semua kata ada di judul ID) OR (semua kata ada di judul EN)" — hanya untuk kata kunci >= 2 kata.
+     *
+     * @return array{0: string, 1: list<string>}|null
+     */
+    private function titleWordsSql(Builder $query, string $term): ?array
+    {
+        $words = Text::searchWords($term);
+        if (count($words) < 2) {
+            return null;
+        }
+
+        $grammar = $query->getQuery()->getGrammar();
+        $parts = [];
+        $bindings = [];
+        foreach (['title->id', 'title->en'] as $column) {
+            $parts[] = '('.implode(' AND ', array_fill(0, count($words), 'lower('.$grammar->wrap($column).') like ?')).')';
+            foreach ($words as $word) {
+                $bindings[] = JsonSearch::likePattern($word);
+            }
+        }
+
+        return ['('.implode(' OR ', $parts).')', $bindings];
     }
 
     /**
