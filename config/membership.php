@@ -41,6 +41,11 @@ return [
     'renewal_url' => env('MEMBERSHIP_RENEWAL_URL', env('FRONTEND_URL', 'http://localhost:3000').'/daftar-ulang'),
 
     /*
+    | Halaman FE "lupa kata sandi" (minta link atur ulang) — dipakai di ajakan daftar ulang anggota lama.
+    */
+    'forgot_password_url' => env('MEMBER_FORGOT_PASSWORD_URL', env('FRONTEND_URL', 'http://localhost:3000').'/lupa-password'),
+
+    /*
     | Masa berlaku token login member (hari). Setelah lewat, member harus login ulang.
     | Token kadaluarsa dibersihkan harian oleh `sanctum:prune-expired` (routes/console.php).
     */
