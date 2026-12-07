@@ -24,6 +24,7 @@ use App\Http\Controllers\Cms\MemberVehicleCatalogController;
 use App\Http\Controllers\Cms\NewsController;
 use App\Http\Controllers\Cms\NotificationController;
 use App\Http\Controllers\Cms\PartnerController;
+use App\Http\Controllers\Cms\ReactivationInviteController;
 use App\Http\Controllers\Cms\SpkluOperatorController;
 use App\Http\Controllers\Cms\SponsorController;
 use App\Http\Controllers\Cms\TransactionController;
@@ -131,6 +132,9 @@ Route::middleware(['auth', 'role:'.implode('|', User::CMS_ROLES)])->group(functi
         ->where('regency', '\d{2}\.\d{2}')->name('members.regions.districts');
     Route::get('members/regions/districts/{district}/villages', [MemberController::class, 'villages'])
         ->where('district', '\d{2}\.\d{2}\.\d{2}')->name('members.regions.villages');
+    Route::get('members/reactivation', [ReactivationInviteController::class, 'index'])->name('members.reactivation');
+    Route::post('members/reactivation', [ReactivationInviteController::class, 'send'])
+        ->middleware('throttle:5,1')->name('members.reactivation.send');
     Route::get('members/{member}', [MemberController::class, 'show'])->name('members.show');
     Route::get('members/{member}/edit', [MemberController::class, 'edit'])->name('members.edit');
     Route::put('members/{member}', [MemberController::class, 'update'])->name('members.update');

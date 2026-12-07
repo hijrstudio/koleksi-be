@@ -43,6 +43,11 @@ return [
     /*
     | Halaman FE "lupa kata sandi" (minta link atur ulang) — dipakai di ajakan daftar ulang anggota lama.
     */
+    /*
+    | Blast Renewal (CMS): anggota tidak aktif baru dikirimi lagi setelah jeda ini (hari) sejak e-mail perpanjangan terakhirnya.
+    */
+    'blast_cooldown_days' => (int) env('MEMBERSHIP_BLAST_COOLDOWN_DAYS', 3),
+
     'forgot_password_url' => env('MEMBER_FORGOT_PASSWORD_URL', env('FRONTEND_URL', 'http://localhost:3000').'/lupa-password'),
 
     /*

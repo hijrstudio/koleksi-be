@@ -130,6 +130,7 @@ class MenuHelper
                     ['name' => 'Daftar Member', 'path' => '/members', 'match' => '/members', 'can' => 'members.view'],
                     // Merek/tipe yang ditulis sendiri member, menunggu ditautkan ke katalog
                     ['name' => 'Kendaraan di Luar Katalog', 'path' => '/member-vehicles/uncatalogued', 'match' => '/member-vehicles', 'can' => 'members.view'],
+                    ['name' => 'Blast Renewal', 'path' => '/members/reactivation', 'match' => '/members/reactivation', 'can' => 'members.notify'],
                 ],
             ],
             [
