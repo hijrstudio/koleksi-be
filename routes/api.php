@@ -33,6 +33,7 @@ use App\Http\Controllers\Api\PartnerController;
 use App\Http\Controllers\Api\RegionController;
 use App\Http\Controllers\Api\RegistrationPaymentController;
 use App\Http\Controllers\Api\SearchController;
+use App\Http\Controllers\Api\SiteSettingsController;
 use App\Http\Controllers\Api\SpkluOperatorController;
 use App\Http\Controllers\Api\SponsorController;
 use App\Http\Controllers\Api\VehicleBrandController;
@@ -69,6 +70,7 @@ Route::prefix('v1')->middleware(['frontend.token', 'throttle:600,1'])->group(fun
     Route::get('/partners', [PartnerController::class, 'index'])->name('api.v1.partners.index');
     Route::get('/sponsors', [SponsorController::class, 'index'])->name('api.v1.sponsors.index');
     Route::get('/about', AboutController::class)->name('api.v1.about');
+    Route::get('/site-settings', SiteSettingsController::class)->name('api.v1.site-settings');
 
     Route::prefix('ev-garage')->name('api.v1.ev-garage.')->controller(EvGarageController::class)->group(function () {
         Route::get('/brands', 'brands')->name('brands');

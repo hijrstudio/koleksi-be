@@ -17,6 +17,7 @@ class RoleSeeder extends Seeder
     public const MODULE_PERMISSIONS = [
         'hero-banners' => ['view', 'create', 'update', 'delete'],
         'about-us' => ['view', 'update'], // single row: simpan pertama kali = update
+        'site-settings' => ['view', 'update'], // kontak & sosial media di footer website
         'management' => ['view', 'create', 'update', 'delete'],
         'faqs' => ['view', 'create', 'update', 'delete'],
         'guide-categories' => ['view', 'create', 'update', 'delete'],

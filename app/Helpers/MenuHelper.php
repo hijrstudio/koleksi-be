@@ -37,6 +37,13 @@ class MenuHelper
                 'can' => 'about-us.view',
             ],
             [
+                'icon' => 'email',
+                'name' => 'Kontak & Sosial Media',
+                'path' => '/site-contact',
+                'match' => '/site-contact',
+                'can' => 'site-settings.view',
+            ],
+            [
                 'icon' => 'management',
                 'name' => 'Kepengurusan',
                 'path' => '/management-periods',

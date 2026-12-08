@@ -25,6 +25,7 @@ use App\Http\Controllers\Cms\NewsController;
 use App\Http\Controllers\Cms\NotificationController;
 use App\Http\Controllers\Cms\PartnerController;
 use App\Http\Controllers\Cms\ReactivationInviteController;
+use App\Http\Controllers\Cms\SiteContactController;
 use App\Http\Controllers\Cms\SpkluOperatorController;
 use App\Http\Controllers\Cms\SponsorController;
 use App\Http\Controllers\Cms\TransactionController;
@@ -56,6 +57,8 @@ Route::middleware(['auth', 'role:'.implode('|', User::CMS_ROLES)])->group(functi
     Route::resource('hero-banners', HeroBannerController::class)->except('show');
     Route::get('about-us', [AboutUsController::class, 'edit'])->name('about-us.edit'); // single row: langsung ke form
     Route::put('about-us', [AboutUsController::class, 'update'])->name('about-us.update');
+    Route::get('site-contact', [SiteContactController::class, 'edit'])->name('site-contact.edit');
+    Route::put('site-contact', [SiteContactController::class, 'update'])->name('site-contact.update');
     Route::resource('management-periods', ManagementPeriodController::class)->except('show');
     Route::resource('faqs', FaqController::class)->except('show');
 
