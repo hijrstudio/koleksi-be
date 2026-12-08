@@ -132,3 +132,48 @@ test('policy follows guide-playbooks.* permissions for non super admin roles', f
         ->and($editor->can('create', GuidePlaybook::class))->toBeFalse()
         ->and($editor->can('delete', $playbook))->toBeFalse();
 });
+
+test('admins upload English cover and PDF, replace and remove them', function () {
+    $this->actingAs($this->admin)->post(route('guide-playbooks.store'), playbookPayload([
+        'cover_image_en' => UploadedFile::fake()->image('cover-en.png', 540, 640),
+        'file_pdf_en' => UploadedFile::fake()->create('playbook-en.pdf', 200, 'application/pdf'),
+    ]))->assertSessionHasNoErrors();
+
+    $playbook = GuidePlaybook::firstOrFail();
+    expect($playbook->cover_image_en)->not->toBeNull()->and($playbook->file_pdf_en)->not->toBeNull();
+    Storage::disk(GuidePlaybook::COVER_DISK)->assertExists($playbook->cover_image_en);
+    Storage::disk(GuidePlaybook::PDF_DISK)->assertExists($playbook->file_pdf_en);
+    $this->actingAs($this->admin)->get(route('guide-playbooks.pdf', [$playbook, 'lang' => 'en']))->assertOk();
+
+    // Hapus versi EN → file dihapus, website EN kembali ke file ID
+    $oldCover = $playbook->cover_image_en;
+    $oldPdf = $playbook->file_pdf_en;
+    $this->actingAs($this->admin)->put(route('guide-playbooks.update', $playbook), [
+        'title' => ['id' => 'Panduan Memilih EV', 'en' => 'Choosing an EV'], 'status' => 'published',
+        'remove_cover_image_en' => '1', 'remove_file_pdf_en' => '1',
+    ])->assertSessionHasNoErrors();
+
+    $playbook->refresh();
+    expect($playbook->cover_image_en)->toBeNull()->and($playbook->file_pdf_en)->toBeNull()
+        ->and($playbook->coverUrlFor('en'))->toBe($playbook->coverUrlFor('id'));
+    Storage::disk(GuidePlaybook::COVER_DISK)->assertMissing($oldCover);
+    Storage::disk(GuidePlaybook::PDF_DISK)->assertMissing($oldPdf);
+
+    // Hapus playbook → semua file (termasuk EN) ikut terhapus
+    $this->actingAs($this->admin)->put(route('guide-playbooks.update', $playbook), [
+        'title' => ['id' => 'Panduan Memilih EV', 'en' => ''], 'status' => 'published',
+        'file_pdf_en' => UploadedFile::fake()->create('baru-en.pdf', 100, 'application/pdf'),
+    ])->assertSessionHasNoErrors();
+    $enPdf = $playbook->fresh()->file_pdf_en;
+    $this->actingAs($this->admin)->delete(route('guide-playbooks.destroy', $playbook));
+    Storage::disk(GuidePlaybook::PDF_DISK)->assertMissing($enPdf);
+});
+
+test('English files are validated like the Indonesian ones', function () {
+    $this->actingAs($this->admin)->post(route('guide-playbooks.store'), playbookPayload([
+        'file_pdf_en' => UploadedFile::fake()->create('bukan.pdf', 10, 'text/plain'),
+        'cover_image_en' => UploadedFile::fake()->create('cover.svg', 5, 'image/svg+xml'),
+    ]))->assertSessionHasErrors(['file_pdf_en', 'cover_image_en']);
+
+    expect(GuidePlaybook::count())->toBe(0);
+});

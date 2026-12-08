@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\Member;
 use App\Http\Controllers\Api\GuidePlaybookController;
 use App\Http\Controllers\Controller;
 use App\Models\GuidePlaybook;
+use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -13,11 +14,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PlaybookController extends Controller
 {
-    public function download(int $playbook): StreamedResponse
+    public function download(Request $request, int $playbook): StreamedResponse
     {
         return GuidePlaybookController::pdfResponse(
             GuidePlaybook::query()->published()->findOrFail($playbook),
             'attachment',
+            GuidePlaybookController::lang($request),
         );
     }
 }

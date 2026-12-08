@@ -26,7 +26,7 @@ class LatestGuideController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $playbook = GuidePlaybook::query()
-            ->select(['id', 'title', 'cover_image', 'created_at'])
+            ->select(['id', 'title', 'cover_image', 'cover_image_en', 'created_at'])
             ->published()
             ->latest('created_at')
             ->latest('id')
@@ -60,6 +60,7 @@ class LatestGuideController extends Controller
                 ],
                 'author' => null,
                 'image' => $playbook->cover_url,
+                'image_en' => $playbook->coverUrlFor('en'),   // cover versi Inggris (kosong → cover ID)
                 'slug' => null,
                 'youtube_id' => null,
                 'published_at' => $playbook->created_at?->toIso8601String(),

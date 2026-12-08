@@ -9,6 +9,7 @@ use App\Models\GuidePlaybook;
 use App\Support\JsonSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -25,7 +26,7 @@ class GuidePlaybookController extends Controller
         $search = trim((string) $request->validated('search'));
 
         $playbooks = GuidePlaybook::query()
-            ->select(['id', 'title', 'cover_image', 'created_at', 'updated_at'])
+            ->select(['id', 'title', 'cover_image', 'cover_image_en', 'file_pdf_en', 'created_at', 'updated_at'])
             ->published()
             ->when($search !== '', fn (Builder $q) => $q->where(
                 fn (Builder $q) => JsonSearch::orWhereLike($q, ['title->id', 'title->en'], $search)
@@ -49,18 +50,25 @@ class GuidePlaybookController extends Controller
      * Isi PDF untuk dibaca di popup website (siapa saja, termasuk tamu). Dikirim `inline`: FE merender
      * per halaman ke canvas tanpa tombol unduh; unduhan resmi hanya lewat Api\Member\PlaybookController.
      */
-    public function file(int $playbook): StreamedResponse
+    public function file(Request $request, int $playbook): StreamedResponse
     {
-        return self::pdfResponse(GuidePlaybook::query()->published()->findOrFail($playbook), 'inline');
+        return self::pdfResponse(GuidePlaybook::query()->published()->findOrFail($playbook), 'inline', self::lang($request));
     }
 
-    public static function pdfResponse(GuidePlaybook $playbook, string $disposition): StreamedResponse
+    /** ?lang=en → PDF versi Inggris (kalau tidak ada: PDF Bahasa Indonesia). */
+    public static function lang(Request $request): string
     {
-        abort_unless(Storage::disk(GuidePlaybook::PDF_DISK)->exists($playbook->file_pdf), 404);
+        return $request->query('lang') === 'en' ? 'en' : 'id';
+    }
+
+    public static function pdfResponse(GuidePlaybook $playbook, string $disposition, string $lang = 'id'): StreamedResponse
+    {
+        $path = $playbook->pdfPathFor($lang);
+        abort_unless($path && Storage::disk(GuidePlaybook::PDF_DISK)->exists($path), 404);
 
         return Storage::disk(GuidePlaybook::PDF_DISK)->response(
-            $playbook->file_pdf,
-            $playbook->downloadName(),
+            $path,
+            $playbook->downloadName($lang),
             [
                 'Content-Type' => 'application/pdf',
                 'X-Content-Type-Options' => 'nosniff',

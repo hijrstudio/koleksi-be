@@ -65,3 +65,31 @@ test('only a logged-in member can download, as an attachment', function () {
 
     $this->withToken($token)->get("/api/v1/member/playbooks/{$this->draft->id}/download")->assertNotFound();
 });
+
+test('the English version gets its own cover and PDF, falling back to Indonesian ones', function () {
+    $this->published->update(['cover_image_en' => 'guide-playbooks/cover-en.png', 'file_pdf_en' => 'guide-playbooks/playbook-en.pdf', 'title' => ['id' => 'Charging 101', 'en' => 'Charging Basics']]);
+    Storage::disk(GuidePlaybook::PDF_DISK)->put('guide-playbooks/playbook-en.pdf', '%PDF-1.4 english');
+
+    $this->withToken('test-token')->getJson('/api/v1/guides/playbooks')->assertOk()
+        ->assertJsonPath('data.0.covers.en', Storage::disk(GuidePlaybook::COVER_DISK)->url('guide-playbooks/cover-en.png'))
+        ->assertJsonPath('data.0.covers.id', $this->published->coverUrlFor('id'))
+        ->assertJsonPath('data.0.has_pdf_en', true)
+        ->assertJsonMissingPath('data.0.file_pdf_en');
+
+    $en = $this->withToken('test-token')->get("/api/v1/guides/playbooks/{$this->published->id}/file?lang=en")->assertOk();
+    expect($en->streamedContent())->toBe('%PDF-1.4 english')
+        ->and($en->headers->get('Content-Disposition'))->toContain('charging-basics-en.pdf');
+    expect($this->withToken('test-token')->get("/api/v1/guides/playbooks/{$this->published->id}/file")->streamedContent())->toBe('%PDF-1.4 isi playbook');
+
+    $member = Member::factory()->create();
+    $token = $member->createToken('web', ['member'])->plainTextToken;
+    expect($this->withToken($token)->get("/api/v1/member/playbooks/{$this->published->id}/download?lang=en")->streamedContent())->toBe('%PDF-1.4 english');
+
+    // Tanpa versi EN: cover & PDF Indonesia
+    GuidePlaybook::whereKey($this->published->id)->update(['cover_image_en' => null, 'file_pdf_en' => null]);
+    $this->published->refresh();
+    $this->withToken('test-token')->getJson('/api/v1/guides/playbooks')
+        ->assertJsonPath('data.0.covers.en', $this->published->coverUrlFor('id'))
+        ->assertJsonPath('data.0.has_pdf_en', false);
+    expect($this->withToken('test-token')->get("/api/v1/guides/playbooks/{$this->published->id}/file?lang=en")->streamedContent())->toBe('%PDF-1.4 isi playbook');
+});

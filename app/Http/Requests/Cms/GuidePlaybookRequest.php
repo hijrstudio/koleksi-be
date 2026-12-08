@@ -38,6 +38,15 @@ class GuidePlaybookRequest extends FormRequest
     public function rules(): array
     {
         $required = $this->playbook() ? 'nullable' : 'required';
+        $cover = fn (string $presence) => [
+            $presence,
+            'file',
+            'mimetypes:'.implode(',', self::COVER_MIMES),
+            'extensions:'.implode(',', self::COVER_EXTENSIONS),
+            'max:'.self::MAX_COVER_KB,
+            'dimensions:max_width='.self::MAX_COVER_DIMENSION.',max_height='.self::MAX_COVER_DIMENSION,
+        ];
+        $pdf = fn (string $presence) => [$presence, 'file', 'mimetypes:application/pdf', 'extensions:pdf', 'max:'.self::MAX_PDF_KB];
 
         return [
             // Bahasa Indonesia wajib; EN boleh kosong (fallback ke ID di website)
@@ -45,16 +54,14 @@ class GuidePlaybookRequest extends FormRequest
             'title.id' => ['required', 'string', 'max:'.self::MAX_TITLE_LENGTH],
             'title.en' => ['nullable', 'string', 'max:'.self::MAX_TITLE_LENGTH],
             // Wajib saat create; saat edit kosong = file lama dipertahankan
-            'cover_image' => [
-                $required,
-                'file',
-                'mimetypes:'.implode(',', self::COVER_MIMES),
-                'extensions:'.implode(',', self::COVER_EXTENSIONS),
-                'max:'.self::MAX_COVER_KB,
-                'dimensions:max_width='.self::MAX_COVER_DIMENSION.',max_height='.self::MAX_COVER_DIMENSION,
-            ],
+            'cover_image' => $cover($required),
             // Isi file dicek (mimetypes), bukan hanya ekstensi
-            'file_pdf' => [$required, 'file', 'mimetypes:application/pdf', 'extensions:pdf', 'max:'.self::MAX_PDF_KB],
+            'file_pdf' => $pdf($required),
+            // Versi Inggris selalu opsional (kosong = website EN memakai file ID); centang hapus = kembali ke file ID
+            'cover_image_en' => $cover('nullable'),
+            'file_pdf_en' => $pdf('nullable'),
+            'remove_cover_image_en' => ['nullable', 'boolean'],
+            'remove_file_pdf_en' => ['nullable', 'boolean'],
             'status' => ['required', Rule::enum(ContentStatus::class)],
         ];
     }
@@ -80,8 +87,10 @@ class GuidePlaybookRequest extends FormRequest
         return [
             'title.id' => 'judul (ID)',
             'title.en' => 'judul (EN)',
-            'cover_image' => 'cover',
-            'file_pdf' => 'file PDF',
+            'cover_image' => 'cover (ID)',
+            'file_pdf' => 'file PDF (ID)',
+            'cover_image_en' => 'cover (EN)',
+            'file_pdf_en' => 'file PDF (EN)',
             'status' => 'status',
         ];
     }

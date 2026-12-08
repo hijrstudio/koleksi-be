@@ -41,10 +41,10 @@
                     </div>
                 @endforeach
 
-                <!-- File PDF -->
+                <!-- File PDF (ID) -->
                 <div>
                     <label for="file_pdf" class="{{ $labelClass }}">
-                        File PDF
+                        File PDF (Bahasa Indonesia)
                         @unless ($isEdit)
                             <span class="text-error-500">*</span>
                         @endunless
@@ -65,6 +65,29 @@
                         @endif
                     </p>
                     @error('file_pdf')
+                        <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- File PDF (EN, opsional) -->
+                <div>
+                    <label for="file_pdf_en" class="{{ $labelClass }}">File PDF (English) <span class="font-normal text-gray-400">— opsional</span></label>
+                    @if ($playbook->file_pdf_en)
+                        <div class="mb-2 flex flex-wrap items-center gap-4">
+                            <a href="{{ route('guide-playbooks.pdf', [$playbook, 'lang' => 'en']) }}" target="_blank" rel="noopener noreferrer"
+                                class="text-brand-500 inline-flex items-center gap-1.5 text-theme-sm font-medium hover:underline">Lihat PDF English saat ini</a>
+                            <label class="flex items-center gap-2 text-theme-sm text-gray-600 dark:text-gray-400">
+                                <input type="checkbox" name="remove_file_pdf_en" value="1" @checked(old('remove_file_pdf_en')) class="accent-brand-500 h-4 w-4" />
+                                Hapus PDF English
+                            </label>
+                        </div>
+                    @endif
+                    <input type="file" id="file_pdf_en" name="file_pdf_en" accept="application/pdf,.pdf"
+                        class="{{ $fileClass }} {{ $borderClass('file_pdf_en') }}" />
+                    <p class="mt-1.5 text-theme-xs text-gray-500 dark:text-gray-400">
+                        Dibuka pengunjung website versi English (/en). Kosong = versi English memakai PDF Bahasa Indonesia.
+                    </p>
+                    @error('file_pdf_en')
                         <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p>
                     @enderror
                 </div>
@@ -94,37 +117,54 @@
                 @endif
             </div>
 
-            <!-- Cover -->
-            <div class="lg:col-span-2" x-data="{
-                previewUrl: @js($playbook->cover_url),
-                pick(event) {
-                    const file = event.target.files[0];
-                    if (!file) return;
-                    if (this.previewUrl?.startsWith('blob:')) URL.revokeObjectURL(this.previewUrl);
-                    this.previewUrl = URL.createObjectURL(file);
-                }
-            }">
-                <label for="cover_image" class="{{ $labelClass }}">
-                    Cover
-                    @unless ($isEdit)
-                        <span class="text-error-500">*</span>
-                    @endunless
-                </label>
-                <div x-show="previewUrl" class="mb-3 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900">
-                    <img :src="previewUrl" alt="Preview cover" class="aspect-270/320 w-full object-cover" />
-                </div>
-                <input type="file" id="cover_image" name="cover_image" @change="pick" @required(! $isEdit)
-                    accept="{{ implode(',', GuidePlaybookRequest::COVER_MIMES) }}"
-                    class="{{ $fileClass }} {{ $borderClass('cover_image') }}" />
-                <p class="mt-1.5 text-theme-xs text-gray-500 dark:text-gray-400">
-                    JPG, PNG, WEBP (maks {{ GuidePlaybookRequest::MAX_COVER_KB / 1024 }} MB). Rasio kartu di website 270:320 (portrait).
-                    @if ($isEdit)
-                        Kosongkan jika tidak ingin mengganti cover.
-                    @endif
-                </p>
-                @error('cover_image')
-                    <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p>
-                @enderror
+            <!-- Cover (ID wajib, EN opsional) -->
+            <div class="space-y-8 lg:col-span-2">
+                @foreach ([
+                    ['cover_image', 'Cover (Bahasa Indonesia)', $playbook->cover_image ? $playbook->coverUrlFor('id') : null, ! $isEdit],
+                    ['cover_image_en', 'Cover (English)', $playbook->cover_image_en ? $playbook->coverUrlFor('en') : null, false],
+                ] as [$field, $label, $current, $required])
+                    <div x-data="{
+                        previewUrl: @js($current),
+                        pick(event) {
+                            const file = event.target.files[0];
+                            if (!file) return;
+                            if (this.previewUrl?.startsWith('blob:')) URL.revokeObjectURL(this.previewUrl);
+                            this.previewUrl = URL.createObjectURL(file);
+                        }
+                    }">
+                        <label for="{{ $field }}" class="{{ $labelClass }}">
+                            {{ $label }}
+                            @if ($required)
+                                <span class="text-error-500">*</span>
+                            @elseif ($field === 'cover_image_en')
+                                <span class="font-normal text-gray-400">— opsional</span>
+                            @endif
+                        </label>
+                        <div x-show="previewUrl" class="mb-3 overflow-hidden rounded-xl border border-gray-200 bg-gray-50 dark:border-gray-800 dark:bg-gray-900">
+                            <img :src="previewUrl" alt="Preview {{ $label }}" class="aspect-270/320 w-full object-cover" />
+                        </div>
+                        <input type="file" id="{{ $field }}" name="{{ $field }}" @change="pick" @required($required)
+                            accept="{{ implode(',', GuidePlaybookRequest::COVER_MIMES) }}"
+                            class="{{ $fileClass }} {{ $borderClass($field) }}" />
+                        <p class="mt-1.5 text-theme-xs text-gray-500 dark:text-gray-400">
+                            JPG, PNG, WEBP (maks {{ GuidePlaybookRequest::MAX_COVER_KB / 1024 }} MB). Rasio kartu di website 270:320 (portrait).
+                            @if ($field === 'cover_image_en')
+                                Kosong = versi English memakai cover Bahasa Indonesia.
+                            @elseif ($isEdit)
+                                Kosongkan jika tidak ingin mengganti cover.
+                            @endif
+                        </p>
+                        @if ($field === 'cover_image_en' && $playbook->cover_image_en)
+                            <label class="mt-2 flex items-center gap-2 text-theme-sm text-gray-600 dark:text-gray-400">
+                                <input type="checkbox" name="remove_cover_image_en" value="1" @checked(old('remove_cover_image_en')) class="accent-brand-500 h-4 w-4" />
+                                Hapus cover English
+                            </label>
+                        @endif
+                        @error($field)
+                            <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endforeach
             </div>
         </div>
 

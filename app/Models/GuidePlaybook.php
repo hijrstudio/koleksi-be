@@ -12,7 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Web Playbook (Panduan Praktis): dokumen PDF dengan cover.
+ * Web Playbook (Panduan Praktis): dokumen PDF dengan cover, bilingual: cover_image / file_pdf (ID, wajib) dan
+ * cover_image_en / file_pdf_en (EN, opsional — kosong = versi EN memakai file ID).
  *
  * Cover di disk public (tampil di kartu). PDF di disk private: tidak punya URL publik, hanya dikirim lewat API —
  * dilihat siapa saja (Api\GuidePlaybookController::file), diunduh hanya member login (Api\Member\PlaybookController).
@@ -35,8 +36,18 @@ class GuidePlaybook extends Model
     protected $fillable = [
         'title',
         'cover_image',
+        'cover_image_en',
         'file_pdf',
+        'file_pdf_en',
         'status',
+    ];
+
+    /** Kolom file → disk penyimpanannya. */
+    public const FILE_DISKS = [
+        'cover_image' => self::COVER_DISK,
+        'cover_image_en' => self::COVER_DISK,
+        'file_pdf' => self::PDF_DISK,
+        'file_pdf_en' => self::PDF_DISK,
     ];
 
     /**
@@ -54,9 +65,21 @@ class GuidePlaybook extends Model
 
     protected function coverUrl(): Attribute
     {
-        return Attribute::get(fn () => $this->cover_image
-            ? Storage::disk(self::COVER_DISK)->url($this->cover_image)
-            : null);
+        return Attribute::get(fn () => $this->coverUrlFor('id'));
+    }
+
+    /** URL cover untuk bahasa ini; EN kosong → cover ID. */
+    public function coverUrlFor(string $locale): ?string
+    {
+        $path = ($locale === 'en' ? $this->cover_image_en : null) ?: $this->cover_image;
+
+        return $path ? Storage::disk(self::COVER_DISK)->url($path) : null;
+    }
+
+    /** Path PDF untuk bahasa ini; EN kosong → PDF ID. */
+    public function pdfPathFor(string $locale): ?string
+    {
+        return ($locale === 'en' ? $this->file_pdf_en : null) ?: $this->file_pdf;
     }
 
     /**
@@ -69,12 +92,12 @@ class GuidePlaybook extends Model
         return ($this->title[$locale] ?? null) ?: ($this->title['id'] ?? '');
     }
 
-    /** Nama file saat diunduh / ditampilkan, dari judul (ID). */
-    public function downloadName(): string
+    /** Nama file saat diunduh / ditampilkan, dari judul bahasa itu (EN tanpa judul → judul ID). */
+    public function downloadName(string $locale = 'id'): string
     {
-        $slug = str($this->titleFor('id'))->slug()->limit(80, '')->toString();
+        $slug = str($this->titleFor($locale))->slug()->limit(80, '')->toString();
 
-        return ($slug ?: 'playbook-'.$this->id).'.pdf';
+        return ($slug ?: 'playbook-'.$this->id).($locale === 'en' && $this->file_pdf_en ? '-en' : '').'.pdf';
     }
 
     public function scopePublished(Builder $query): void
