@@ -135,3 +135,32 @@ test('policy follows about-us.* permissions for non super admin roles', function
     expect($editor->can('view', AboutUs::class))->toBeTrue()
         ->and($editor->can('update', AboutUs::class))->toBeFalse();
 });
+
+test('admins upload and remove the english documents', function () {
+    $this->actingAs($this->admin)->put(route('about-us.update'), aboutUsPayload([
+        'aturan_ad_art' => UploadedFile::fake()->create('ad-art.pdf', 100, 'application/pdf'),
+        'aturan_ad_art_en' => UploadedFile::fake()->create('ad-art-en.pdf', 100, 'application/pdf'),
+        'mitra_doc_en' => UploadedFile::fake()->create('partner.docx', 50, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+    ]))->assertSessionHasNoErrors();
+
+    $about = AboutUs::current();
+    Storage::disk(AboutUs::DISK)->assertExists($about->aturan_ad_art_en);
+    Storage::disk(AboutUs::DISK)->assertExists($about->mitra_doc_en);
+    expect($about->documentUrlFor('aturan_ad_art', 'en'))->toBe($about->fileUrl('aturan_ad_art_en'))
+        ->and($about->documentUrlFor('aturan_ad_art', 'id'))->toBe($about->fileUrl('aturan_ad_art'));
+
+    $this->actingAs($this->admin)->get(route('about-us.edit'))->assertOk()->assertSee('Aturan AD/ART (English)');
+
+    $old = $about->aturan_ad_art_en;
+    $this->actingAs($this->admin)->put(route('about-us.update'), aboutUsPayload(['remove_aturan_ad_art_en' => '1']))->assertSessionHasNoErrors();
+
+    $about = AboutUs::current();
+    expect($about->aturan_ad_art_en)->toBeNull()
+        ->and($about->documentUrlFor('aturan_ad_art', 'en'))->toBe($about->fileUrl('aturan_ad_art'));
+    Storage::disk(AboutUs::DISK)->assertMissing($old);
+
+    // Validasi sama dengan versi Indonesia: AD/ART EN hanya PDF
+    $this->actingAs($this->admin)->put(route('about-us.update'), aboutUsPayload([
+        'aturan_ad_art_en' => UploadedFile::fake()->create('ad-art.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+    ]))->assertSessionHasErrors('aturan_ad_art_en');
+});

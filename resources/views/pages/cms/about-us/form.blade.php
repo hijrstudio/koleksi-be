@@ -11,7 +11,8 @@
         ['title' => 'Profil Organisasi', 'fields' => [['profil_organisasi', 'rich', false]], 'files' => []],
         ['title' => 'Visi & Misi', 'fields' => [['visi', 'plain', false], ['misi', 'rich', false]], 'files' => []],
         ['title' => 'Keanggotaan', 'fields' => [['syarat_anggota', 'rich', false], ['daftar_ulang_anggota', 'rich', false]], 'files' => []],
-        ['title' => 'Dokumen', 'fields' => [], 'files' => ['aturan_ad_art', 'sponsor_doc', 'mitra_doc']],
+        // Baris 1: Bahasa Indonesia, baris 2: English (opsional)
+        ['title' => 'Dokumen', 'fields' => [], 'files' => ['aturan_ad_art', 'sponsor_doc', 'mitra_doc', 'aturan_ad_art_en', 'sponsor_doc_en', 'mitra_doc_en']],
     ];
 
     $fileFields = [
@@ -32,6 +33,13 @@
             'hint' => 'PDF, DOC, DOCX (maks '.(AboutUsRequest::MAX_DOC_KB / 1024).' MB).',
         ],
     ];
+    // Versi English: jenis file sama, kosong = halaman English memakai dokumen Bahasa Indonesia
+    foreach (['aturan_ad_art', 'sponsor_doc', 'mitra_doc'] as $doc) {
+        $fileFields[$doc.'_en'] = [
+            'accept' => $fileFields[$doc]['accept'],
+            'hint' => $fileFields[$doc]['hint'].' Opsional — kosong = halaman English memakai dokumen Bahasa Indonesia.',
+        ];
+    }
 @endphp
 
 @section('content')

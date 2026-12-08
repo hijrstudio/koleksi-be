@@ -34,6 +34,12 @@ class AboutUsResource extends JsonResource
                 'sponsor' => $this->fileUrl('sponsor_doc'),
                 'mitra' => $this->fileUrl('mitra_doc'),
             ],
+            // Untuk halaman EN: dokumen versi Inggris, atau dokumen Indonesia bila versi Inggris belum diunggah
+            'documents_en' => [
+                'aturan_ad_art' => $this->documentUrlFor('aturan_ad_art', 'en'),
+                'sponsor' => $this->documentUrlFor('sponsor_doc', 'en'),
+                'mitra' => $this->documentUrlFor('mitra_doc', 'en'),
+            ],
         ];
     }
 }

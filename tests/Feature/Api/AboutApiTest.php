@@ -79,3 +79,21 @@ test('query count stays constant (no N+1)', function () {
 
     expect(DB::getQueryLog())->toHaveCount(4);
 });
+
+test('english documents are served for the english page, falling back to indonesian ones', function () {
+    $about = new AboutUs([
+        'summary' => ['id' => '<p>Ringkasan</p>', 'en' => null],
+        'aturan_ad_art' => 'about-us/ad-art.pdf',
+        'aturan_ad_art_en' => 'about-us/ad-art-en.pdf',
+        'sponsor_doc' => 'about-us/sponsor.pdf',
+    ]);
+    $about->id = AboutUs::SINGLETON_ID;
+    $about->save();
+
+    $res = $this->withToken('test-token')->getJson(route('api.v1.about'))->assertOk();
+
+    expect($res->json('data.documents.aturan_ad_art'))->toEndWith('about-us/ad-art.pdf')
+        ->and($res->json('data.documents_en.aturan_ad_art'))->toEndWith('about-us/ad-art-en.pdf')
+        ->and($res->json('data.documents_en.sponsor'))->toEndWith('about-us/sponsor.pdf')   // belum ada versi EN
+        ->and($res->json('data.documents_en.mitra'))->toBeNull();
+});

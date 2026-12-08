@@ -36,6 +36,9 @@ class AboutUsRequest extends FormRequest
         'daftar_ulang_anggota' => 'Daftar Ulang Anggota',
         'sponsor_doc' => 'Dokumen Sponsor',
         'mitra_doc' => 'Dokumen Mitra',
+        'aturan_ad_art_en' => 'Aturan AD/ART (English)',
+        'sponsor_doc_en' => 'Dokumen Sponsor (English)',
+        'mitra_doc_en' => 'Dokumen Mitra (English)',
     ];
 
     public function authorize(): bool
@@ -94,9 +97,12 @@ class AboutUsRequest extends FormRequest
             'extensions:'.implode(',', self::IMAGE_EXTENSIONS),
             'max:'.self::MAX_IMAGE_KB,
         ];
-        $rules['aturan_ad_art'] = ['nullable', 'file', 'mimetypes:application/pdf', 'extensions:pdf', 'max:'.self::MAX_DOC_KB];
+        // Versi Inggris (*_en) divalidasi sama dengan versi Indonesia
+        foreach (['aturan_ad_art', 'aturan_ad_art_en'] as $field) {
+            $rules[$field] = ['nullable', 'file', 'mimetypes:application/pdf', 'extensions:pdf', 'max:'.self::MAX_DOC_KB];
+        }
 
-        foreach (['sponsor_doc', 'mitra_doc'] as $field) {
+        foreach (['sponsor_doc', 'mitra_doc', 'sponsor_doc_en', 'mitra_doc_en'] as $field) {
             $rules[$field] = [
                 'nullable', 'file',
                 'mimes:'.implode(',', self::DOC_EXTENSIONS),
