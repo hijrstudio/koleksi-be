@@ -18,6 +18,7 @@ use App\Http\Controllers\Cms\GuidePlaybookController;
 use App\Http\Controllers\Cms\GuideRegulationController;
 use App\Http\Controllers\Cms\GuideVideoController;
 use App\Http\Controllers\Cms\HeroBannerController;
+use App\Http\Controllers\Cms\LegalPageController;
 use App\Http\Controllers\Cms\ManagementPeriodController;
 use App\Http\Controllers\Cms\MemberController;
 use App\Http\Controllers\Cms\MemberVehicleCatalogController;
@@ -59,6 +60,8 @@ Route::middleware(['auth', 'role:'.implode('|', User::CMS_ROLES)])->group(functi
     Route::put('about-us', [AboutUsController::class, 'update'])->name('about-us.update');
     Route::get('site-contact', [SiteContactController::class, 'edit'])->name('site-contact.edit');
     Route::put('site-contact', [SiteContactController::class, 'update'])->name('site-contact.update');
+    Route::get('legal-pages/{legalPage}', [LegalPageController::class, 'edit'])->name('legal-pages.edit');
+    Route::put('legal-pages/{legalPage}', [LegalPageController::class, 'update'])->name('legal-pages.update');
     Route::resource('management-periods', ManagementPeriodController::class)->except('show');
     Route::resource('faqs', FaqController::class)->except('show');
 

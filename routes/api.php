@@ -15,6 +15,7 @@ use App\Http\Controllers\Api\HeroBannerController;
 use App\Http\Controllers\Api\LatestEventController;
 use App\Http\Controllers\Api\LatestGuideController;
 use App\Http\Controllers\Api\LatestNewsController;
+use App\Http\Controllers\Api\LegalPageController;
 use App\Http\Controllers\Api\Member\AuthController as MemberAuthController;
 use App\Http\Controllers\Api\Member\BookmarkController as MemberBookmarkController;
 use App\Http\Controllers\Api\Member\ForumController as MemberForumController;
@@ -71,6 +72,7 @@ Route::prefix('v1')->middleware(['frontend.token', 'throttle:600,1'])->group(fun
     Route::get('/sponsors', [SponsorController::class, 'index'])->name('api.v1.sponsors.index');
     Route::get('/about', AboutController::class)->name('api.v1.about');
     Route::get('/site-settings', SiteSettingsController::class)->name('api.v1.site-settings');
+    Route::get('/legal-pages/{slug}', LegalPageController::class)->where('slug', '[a-z-]+')->name('api.v1.legal-pages.show');
 
     Route::prefix('ev-garage')->name('api.v1.ev-garage.')->controller(EvGarageController::class)->group(function () {
         Route::get('/brands', 'brands')->name('brands');

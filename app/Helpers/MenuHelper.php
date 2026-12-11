@@ -44,6 +44,20 @@ class MenuHelper
                 'can' => 'site-settings.view',
             ],
             [
+                'icon' => 'pages',
+                'name' => 'Syarat & Ketentuan',
+                'path' => '/legal-pages/syarat-ketentuan',
+                'match' => '/legal-pages/syarat-ketentuan',
+                'can' => 'site-settings.view',
+            ],
+            [
+                'icon' => 'pages',
+                'name' => 'Kebijakan Privasi',
+                'path' => '/legal-pages/kebijakan-privasi',
+                'match' => '/legal-pages/kebijakan-privasi',
+                'can' => 'site-settings.view',
+            ],
+            [
                 'icon' => 'management',
                 'name' => 'Kepengurusan',
                 'path' => '/management-periods',
