@@ -19,6 +19,7 @@ use App\Http\Controllers\Cms\GuideRegulationController;
 use App\Http\Controllers\Cms\GuideVideoController;
 use App\Http\Controllers\Cms\HeroBannerController;
 use App\Http\Controllers\Cms\LegalPageController;
+use App\Http\Controllers\Cms\LoginInviteController;
 use App\Http\Controllers\Cms\ManagementPeriodController;
 use App\Http\Controllers\Cms\MemberController;
 use App\Http\Controllers\Cms\MemberVehicleCatalogController;
@@ -141,6 +142,9 @@ Route::middleware(['auth', 'role:'.implode('|', User::CMS_ROLES)])->group(functi
     Route::get('members/reactivation', [ReactivationInviteController::class, 'index'])->name('members.reactivation');
     Route::post('members/reactivation', [ReactivationInviteController::class, 'send'])
         ->middleware('throttle:5,1')->name('members.reactivation.send');
+    Route::get('members/login-invites', [LoginInviteController::class, 'index'])->name('members.login-invites');
+    Route::post('members/login-invites', [LoginInviteController::class, 'send'])
+        ->middleware('throttle:5,1')->name('members.login-invites.send');
     Route::get('members/{member}', [MemberController::class, 'show'])->name('members.show');
     Route::get('members/{member}/edit', [MemberController::class, 'edit'])->name('members.edit');
     Route::put('members/{member}', [MemberController::class, 'update'])->name('members.update');

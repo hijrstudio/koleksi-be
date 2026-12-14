@@ -88,6 +88,7 @@ class Member extends Authenticatable
             'profile_completed_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'login_invite_sent_at' => 'datetime',
             'registered_at' => 'datetime',
             'payment_due_at' => 'datetime',
             'reviewed_at' => 'datetime',
