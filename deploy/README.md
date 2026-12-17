@@ -265,6 +265,10 @@ crontab -e
 30 2 * * * bash ~/koleksi/be/deploy/backup.sh >> ~/backups/backup.log 2>&1
 ```
 
+Database tiap hari (simpan 14 hari); file upload (±3 GB) seminggu sekali hari Minggu, simpan 2 salinan terakhir —
+kalau disalin tiap hari, 14 salinan memenuhi disk 40 GB. Sisa disk dicek sebelum backup file upload. Atur lewat
+`BACKUP_DB_DAYS`, `BACKUP_STORAGE_KEEP`, `BACKUP_STORAGE_WEEKDAY` di `deploy/.env`. Log: `tail ~/backups/backup.log`.
+
 Disk hanya 40 GB: salin `~/backups` ke luar VPS (rclone ke R2/S3/Google Drive), dan uji restore minimal sekali:
 
 ```bash
