@@ -84,7 +84,8 @@ Jangan upgrade Docker sembarangan: cgroup v1 deprecated, cek release notes dulu.
 
 ## 1. DNS (sudah)
 
-Nameserver masih di Wix (`ns4/ns5.wixdns.net`) selama transfer domain ke Jagoan Hosting.
+Domain sudah pindah dari Wix ke Jagoan Hosting (15 Des 2026). Nameserver `ns1/ns2.jagoanhosting.com`;
+record diatur di Client Area Jagoan → Domain → koleksi.club → DNS Management.
 
 | Type | Name | Value | Priority |
 |---|---|---|---|
@@ -95,7 +96,7 @@ Nameserver masih di Wix (`ns4/ns5.wixdns.net`) selama transfer domain ke Jagoan 
 | A | `mail` | `152.44.45.11` | |
 | MX | `@` | `mx.zoho.com` | 10 |
 | MX | `@` | `mx2.zoho.com` | 20 |
-| MX | `@` | `mx3.zoho.com` | 50 |
+| MX | `@` | `mx3.zoho.com` | 30 |
 | TXT | `@` | `v=spf1 include:zohomail.com ~all` | |
 | TXT | `@` | `zoho-verification=zb13674199.zmverify.zoho.com` | |
 | TXT | `@` | `brevo-code:899f12e0cb8ef8444b4eb51301ad738e` (Brevo) | |
@@ -106,8 +107,10 @@ Nameserver masih di Wix (`ns4/ns5.wixdns.net`) selama transfer domain ke Jagoan 
 `www` **harus A record**, bukan CNAME: Automatic SSL Webuzo melewatkan `www` yang berupa CNAME, sehingga
 sertifikat tanpa `www` dan `https://www.koleksi.club` error `ERR_CERT_COMMON_NAME_INVALID`.
 
-**Begitu transfer selesai:** buat ulang semua record di atas di DNS baru, **lalu** ganti nameserver.
-Wix menghapus zona DNS domain yang pindah, jadi website **dan email Zoho** mati kalau ini dilewati.
+**Kalau pindah DNS / registrar lagi:** buat ulang semua record di atas di DNS baru **sebelum** ganti nameserver.
+Zona DNS lama ikut hilang (begitu juga saat transfer dari Wix), jadi website, CMS, API (callback YODU)
+**dan e-mail Zoho/Brevo** mati kalau ini dilewati. Zona bawaan registrar baru biasanya berisi A/MX default yang
+harus dihapus.
 
 ## 2. Domain Forward Jagoan (sudah)
 
@@ -268,6 +271,25 @@ Disk hanya 40 GB: salin `~/backups` ke luar VPS (rclone ke R2/S3/Google Drive), 
 gunzip -c db_XXXX.sql.gz | mariadb -h127.0.0.1 -u"$DB_USERNAME" -p "$DB_DATABASE"
 docker compose exec -T app tar -xzf - -C /app/storage < storage_XXXX.tar.gz
 ```
+
+## 7a. Watchdog (container mati → dinyalakan otomatis)
+
+Di OpenVZ, saat batas thread penuh, proses bisa crash dan start ulang otomatis Docker ikut gagal
+(`OCI runtime create failed ... runc exit 134`); setelah itu Docker berhenti mencoba. 16 Des 2026 `fe` crash
+(exit 139) dan website mati ±12 jam sampai dinyalakan manual. [`watchdog.sh`](watchdog.sh) dijalankan cron tiap
+2 menit:
+
+- container `app` / `fe` mati atau tidak ada → `docker compose up -d` (gagal → dicoba lagi run berikutnya);
+- `fe` berjalan tapi `127.0.0.1:3000` tidak menjawab, atau `app` *unhealthy*, 3× berturut-turut → restart;
+- dilewati saat `deploy.sh` sedang jalan (lock yang sama), tanpa container tambahan.
+
+```bash
+crontab -e
+*/2 * * * * bash ~/koleksi/be/deploy/watchdog.sh
+```
+
+Log hanya mencatat kejadian (bukan tiap run): `tail -50 ~/koleksi-watchdog.log`.
+Tambahkan juga pemantau dari luar (mis. UptimeRobot ke `https://koleksi.club`) supaya ada notifikasi saat down.
 
 ## 8. Migrasi dari Laravel Cloud + Vercel
 
