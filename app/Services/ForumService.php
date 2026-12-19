@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Jobs\NotifyMembersOfNewDiscussion;
 use App\Models\ForumComment;
 use App\Models\ForumDiscussion;
 use App\Models\ForumRating;
@@ -62,6 +63,7 @@ class ForumService
 
         if ($author instanceof Member) {
             Notification::send(app(MemberRegistrationService::class)->admins(), new NewForumDiscussion($discussion));
+            NotifyMembersOfNewDiscussion::dispatch($discussion->id)->afterCommit();
             app(PointService::class)->award($author, 'discussion', "discussion:{$discussion->id}");
         }
         $this->forgetStats();

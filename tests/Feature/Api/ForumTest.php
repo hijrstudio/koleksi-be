@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\NotifyMembersOfNewDiscussion;
 use App\Models\ForumCategory;
 use App\Models\ForumComment;
 use App\Models\ForumDiscussion;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 
@@ -192,4 +194,46 @@ test('the overview gives counts, trending and most active members', function () 
         ->assertJsonPath('data.stats', ['discussions' => 1, 'comments' => 1, 'active_members' => 2])
         ->assertJsonPath('data.trending.0.slug', $discussion->slug)
         ->assertJsonPath('data.active_members.0.name', 'Sari');
+});
+
+test('a new discussion by a member rings the bell of other members who have logged in', function () {
+    $this->budi->forceFill(['last_login_at' => now()])->save();
+    $this->sari->forceFill(['last_login_at' => now()])->save();
+    $neverLoggedIn = Member::factory()->create(['no_lambung' => 3]);
+    $pending = Member::factory()->create(['no_lambung' => null, 'last_login_at' => now(), 'registration_status' => Member::REG_AWAITING_PAYMENT]);
+
+    asMember($this->budi);
+    $slug = $this->postJson(FORUM.'/discussions', [
+        'category_id' => $this->category->id, 'title' => 'Tips charging malam', 'body' => 'Ada yang pakai timer?',
+    ])->assertCreated()->json('data.slug');
+
+    expect($this->sari->notifications()->count())->toBe(1)
+        ->and($this->budi->notifications()->count())->toBe(0)      // penulis tidak
+        ->and($neverLoggedIn->notifications()->count())->toBe(0)   // belum pernah login
+        ->and($pending->notifications()->count())->toBe(0);        // bukan anggota resmi
+
+    asMember($this->sari);
+    $this->getJson('/api/v1/member/notifications')->assertOk()
+        ->assertJsonPath('meta.unread_count', 1)
+        ->assertJsonPath('data.0.type', 'forum.discussion_new')
+        ->assertJsonPath('data.0.params.actor_name', 'Budi')
+        ->assertJsonPath('data.0.params.discussion_slug', $slug)
+        ->assertJsonPath('data.0.params.discussion_title', 'Tips charging malam');
+
+    // Job diulang (mis. gagal di tengah) → tidak dobel
+    (new NotifyMembersOfNewDiscussion(ForumDiscussion::where('slug', $slug)->value('id')))->handle();
+    expect($this->sari->notifications()->count())->toBe(1);
+});
+
+test('no member notifications for discussions by admins or discussions hidden before the job runs', function () {
+    $this->sari->forceFill(['last_login_at' => now()])->save();
+
+    discussionBy($this->admin);
+    expect($this->sari->notifications()->count())->toBe(0);
+
+    Queue::fake();
+    $discussion = discussionBy($this->budi);
+    $discussion->update(['status' => ForumDiscussion::HIDDEN]);
+    (new NotifyMembersOfNewDiscussion($discussion->id))->handle();
+    expect($this->sari->notifications()->count())->toBe(0);
 });
