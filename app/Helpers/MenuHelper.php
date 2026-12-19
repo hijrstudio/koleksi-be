@@ -44,6 +44,13 @@ class MenuHelper
                 'can' => 'site-settings.view',
             ],
             [
+                'icon' => 'gallery',
+                'name' => 'Instagram',
+                'path' => '/instagram',
+                'match' => '/instagram',
+                'can' => 'site-settings.view',
+            ],
+            [
                 'icon' => 'pages',
                 'name' => 'Syarat & Ketentuan',
                 'path' => '/legal-pages/syarat-ketentuan',

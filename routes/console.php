@@ -70,3 +70,17 @@ Schedule::command('payments:reconcile')
     ->everyMinute()
     ->withoutOverlapping()
     ->onOneServer();
+
+/*
+| Feed Instagram beranda — sinkron tiap jam, perpanjang token tiap hari (hanya kalau sudah ≥ 7 hari).
+| Tidak melakukan apa-apa selama token belum ditempel di CMS (Konten Website → Instagram).
+*/
+Schedule::command('instagram:sync')
+    ->hourlyAt(20)
+    ->withoutOverlapping()
+    ->onOneServer();
+
+Schedule::command('instagram:refresh-token')
+    ->dailyAt('04:10')
+    ->withoutOverlapping()
+    ->onOneServer();

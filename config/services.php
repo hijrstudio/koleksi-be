@@ -33,6 +33,13 @@ return [
         'api_token' => env('FRONTEND_API_TOKEN'),
     ],
 
+    // Feed Instagram di beranda (Instagram API with Instagram Login). Token TIDAK di .env: ditempel admin di CMS
+    // (Konten Website → Instagram), disimpan terenkripsi di tabel settings dan diperpanjang otomatis.
+    'instagram' => [
+        'graph_url' => env('INSTAGRAM_GRAPH_URL', 'https://graph.instagram.com'),
+        'graph_version' => env('INSTAGRAM_GRAPH_VERSION', 'v23.0'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
