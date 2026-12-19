@@ -22,6 +22,7 @@ use App\Http\Controllers\Cms\LegalPageController;
 use App\Http\Controllers\Cms\LoginInviteController;
 use App\Http\Controllers\Cms\ManagementPeriodController;
 use App\Http\Controllers\Cms\MemberController;
+use App\Http\Controllers\Cms\MemberDueController;
 use App\Http\Controllers\Cms\MemberVehicleCatalogController;
 use App\Http\Controllers\Cms\NewsController;
 use App\Http\Controllers\Cms\NotificationController;
@@ -150,6 +151,8 @@ Route::middleware(['auth', 'role:'.implode('|', User::CMS_ROLES)])->group(functi
     Route::put('members/{member}', [MemberController::class, 'update'])->name('members.update');
     Route::delete('members/{member}', [MemberController::class, 'destroy'])->name('members.destroy');
     Route::put('members/{member}/status', [MemberController::class, 'updateStatus'])->name('members.status.update');
+    Route::post('members/{member}/dues', [MemberDueController::class, 'store'])->middleware('throttle:20,1')->name('members.dues.store');
+    Route::post('members/{member}/dues/{due}/cancel', [MemberDueController::class, 'cancel'])->middleware('throttle:20,1')->name('members.dues.cancel');
     Route::get('member-documents/{document}', [MemberController::class, 'document'])->name('member-documents.show');
     Route::get('member-vehicles/uncatalogued', [MemberVehicleCatalogController::class, 'index'])->name('member-vehicles.uncatalogued');
     Route::put('member-vehicles/uncatalogued/link', [MemberVehicleCatalogController::class, 'link'])->name('member-vehicles.uncatalogued.link');

@@ -16,6 +16,7 @@ use App\Services\MemberAdminService;
 use App\Services\MembershipFees;
 use App\Services\MembershipService;
 use App\Services\NoLambungAllocator;
+use App\Services\OfflineDuesService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -129,7 +130,7 @@ class MemberController extends Controller
         ]);
     }
 
-    public function show(Member $member, MembershipService $membership): View|RedirectResponse
+    public function show(Member $member, MembershipService $membership, OfflineDuesService $offlineDues): View|RedirectResponse
     {
         Gate::authorize('view', $member);
 
@@ -153,6 +154,11 @@ class MemberController extends Controller
             'member' => $member,
             'currentTerm' => $membership->currentTerm($member),
             'renewalTerm' => $membership->renewalTerm($member),
+            // Catat iuran yang dibayar di luar website (transfer / tunai)
+            'canRecordDues' => $canRecord = request()->user()->can('update', $member),
+            'dueOptions' => $dueOptions = $canRecord ? $offlineDues->periodOptions($member) : collect(),
+            'defaultDuePeriod' => $offlineDues->defaultPeriod($member),
+            'openQris' => $dueOptions->contains(fn ($o) => $o['due'] && $offlineDues->openQris($o['due'])),
         ]);
     }
 

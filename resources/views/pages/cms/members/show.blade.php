@@ -64,6 +64,16 @@
             <p class="text-sm text-gray-700 dark:text-gray-300">{{ session('success') }}</p>
         </div>
     @endif
+    @if (session('warning'))
+        <div class="border-warning-500 bg-warning-50 dark:border-warning-500/30 dark:bg-warning-500/15 mb-6 rounded-xl border p-4">
+            <p class="text-sm text-gray-700 dark:text-gray-300">{{ session('warning') }}</p>
+        </div>
+    @endif
+    @if ($errors->hasAny(['cancel', 'reason']))
+        <div class="border-error-500 bg-error-50 dark:border-error-500/30 dark:bg-error-500/15 mb-6 rounded-xl border p-4">
+            <p class="text-sm text-gray-700 dark:text-gray-300">{{ $errors->first('cancel') ?: $errors->first('reason') }}</p>
+        </div>
+    @endif
 
     <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <!-- Profil -->
@@ -181,14 +191,91 @@
 
         <!-- Riwayat iuran -->
         <div class="{{ $cardClass }} xl:col-span-2">
-            <div class="border-b border-gray-100 px-5 py-4 dark:border-gray-800">
-                <h3 class="text-base font-semibold text-gray-800 dark:text-white/90">Riwayat Iuran</h3>
+            @php
+                $dueErrors = $errors->hasAny(['period_start', 'payment_method', 'paid_at', 'notes', 'confirm_open_qris']);
+                $inputClass = 'shadow-theme-xs h-11 w-full rounded-lg border bg-transparent px-4 text-sm text-gray-800 focus:ring-3 focus:outline-hidden dark:bg-gray-900 dark:text-white/90';
+                $dueBorder = fn (string $f) => $errors->has($f) ? 'border-error-500' : 'border-gray-300 dark:border-gray-700';
+            @endphp
+            <div x-data="{ open: @js($dueErrors) }">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 px-5 py-4 dark:border-gray-800">
+                    <h3 class="text-base font-semibold text-gray-800 dark:text-white/90">Riwayat Iuran</h3>
+                    @if ($canRecordDues && $dueOptions->isNotEmpty())
+                        <button type="button" @click="open = ! open"
+                            class="bg-brand-500 hover:bg-brand-600 shadow-theme-xs inline-flex h-9 items-center rounded-lg px-4 text-theme-sm font-medium text-white">
+                            <span x-text="open ? 'Tutup' : '+ Catat Pembayaran'"></span>
+                        </button>
+                    @endif
+                </div>
+
+                @if ($canRecordDues && $dueOptions->isNotEmpty())
+                    <form method="POST" action="{{ route('members.dues.store', $member) }}" x-show="open" x-cloak
+                        x-data="{ busy: false }" @submit="busy = true"
+                        class="space-y-4 border-b border-gray-100 bg-gray-50 px-5 py-5 dark:border-gray-800 dark:bg-white/[0.02]">
+                        @csrf
+                        <p class="text-theme-sm text-gray-600 dark:text-gray-400">
+                            Untuk iuran yang dibayar <strong>di luar website</strong> (transfer / tunai). Nominal mengikuti tagihan / iuran tahunan.
+                            Setelah disimpan: iuran lunas, masa aktif diperpanjang, tagihan di Dasbor member hilang, masuk Laporan Transaksi
+                            sebagai "Dicatat admin", dan member menerima e-mail konfirmasi.
+                        </p>
+                        <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+                            <div>
+                                <label for="period_start" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Periode<span class="text-error-500">*</span></label>
+                                <select id="period_start" name="period_start" class="{{ $inputClass }} {{ $dueBorder('period_start') }}">
+                                    @foreach ($dueOptions as $option)
+                                        <option value="{{ $option['start'] }}" @selected(old('period_start', $defaultDuePeriod) === $option['start'])>
+                                            {{ $option['label'] }} — Rp {{ number_format($option['amount'], 0, ',', '.') }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                @error('period_start') <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="payment_method_due" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Metode<span class="text-error-500">*</span></label>
+                                <select id="payment_method_due" name="payment_method" class="{{ $inputClass }} {{ $dueBorder('payment_method') }}">
+                                    @foreach (\App\Services\OfflineDuesService::METHODS as $value => $label)
+                                        <option value="{{ $value }}" @selected(old('payment_method', 'transfer') === $value)>{{ $label }}</option>
+                                    @endforeach
+                                </select>
+                                @error('payment_method') <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="paid_at" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Tanggal bayar<span class="text-error-500">*</span></label>
+                                <input type="date" id="paid_at" name="paid_at" value="{{ old('paid_at', now('Asia/Jakarta')->toDateString()) }}"
+                                    max="{{ now('Asia/Jakarta')->toDateString() }}" class="{{ $inputClass }} {{ $dueBorder('paid_at') }}" />
+                                @error('paid_at') <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+                        <div>
+                            <label for="due_notes" class="mb-1.5 block text-sm font-medium text-gray-700 dark:text-gray-400">Catatan (opsional)</label>
+                            <input type="text" id="due_notes" name="notes" maxlength="300" value="{{ old('notes') }}"
+                                placeholder="mis. Transfer BCA a.n. Budi, 12 Des" class="{{ $inputClass }} {{ $dueBorder('notes') }}" />
+                            @error('notes') <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p> @enderror
+                        </div>
+                        @if ($openQris || $errors->has('confirm_open_qris'))
+                            <div class="rounded-lg border border-warning-500 bg-warning-50 p-3 dark:border-warning-500/30 dark:bg-warning-500/15">
+                                <p class="text-theme-sm text-gray-700 dark:text-gray-300">
+                                    {{ $errors->first('confirm_open_qris') ?: 'Member sedang punya QRIS aktif (belum dibayar) untuk iuran ini. Kalau member tetap membayar QRIS setelah dicatat, uang masuk dua kali dan perlu refund manual.' }}
+                                </p>
+                                <label class="mt-2 flex items-center gap-2 text-theme-sm text-gray-700 dark:text-gray-300">
+                                    <input type="checkbox" name="confirm_open_qris" value="1" class="rounded border-gray-300" />
+                                    Pembayaran transfer/tunai sudah pasti diterima, tetap catat.
+                                </label>
+                            </div>
+                        @endif
+                        <div class="flex justify-end">
+                            <button type="submit" :disabled="busy"
+                                class="bg-brand-500 hover:bg-brand-600 shadow-theme-xs inline-flex h-11 items-center rounded-lg px-5 text-sm font-medium text-white disabled:opacity-60">
+                                <span x-text="busy ? 'Menyimpan…' : 'Simpan Pembayaran'"></span>
+                            </button>
+                        </div>
+                    </form>
+                @endif
             </div>
             <div class="max-w-full overflow-x-auto">
                 <table class="min-w-full">
                     <thead>
                         <tr class="border-b border-gray-100 dark:border-gray-800">
-                            @foreach (['Periode', 'Invoice', 'Nominal', 'Status', 'Dibayar', 'Catatan'] as $heading)
+                            @foreach (['Periode', 'Invoice', 'Nominal', 'Status', 'Dibayar', 'Catatan', ''] as $heading)
                                 <th class="whitespace-nowrap px-5 py-3 text-left text-theme-xs font-medium text-gray-500 dark:text-gray-400">{{ $heading }}</th>
                             @endforeach
                         </tr>
@@ -206,11 +293,26 @@
                                     <span class="rounded-full px-2.5 py-0.5 text-theme-xs font-medium {{ $dueStatus[$due->status][1] }}">{{ $dueStatus[$due->status][0] }}</span>
                                 </td>
                                 <td class="whitespace-nowrap px-5 py-3 text-theme-sm text-gray-500 dark:text-gray-400">{{ $due->paid_at?->translatedFormat('d M Y') ?? '—' }}</td>
-                                <td class="px-5 py-3 text-theme-sm text-gray-500 dark:text-gray-400">{{ $due->notes ?? '—' }}</td>
+                                <td class="px-5 py-3 text-theme-sm text-gray-500 dark:text-gray-400">
+                                    {{ $due->notes ?? '—' }}
+                                    @if ($due->recorder)
+                                        <span class="block text-theme-xs text-gray-400">oleh {{ $due->recorder->name }}</span>
+                                    @endif
+                                </td>
+                                <td class="whitespace-nowrap px-5 py-3 text-right">
+                                    @if ($canRecordDues && \App\Services\OfflineDuesService::isCancellable($due))
+                                        <form method="POST" action="{{ route('members.dues.cancel', [$member, $due]) }}" x-data
+                                            @submit.prevent="const r = prompt(@js('Batalkan pencatatan iuran '.$due->period_label.'? Iuran kembali belum lunas dan masa aktif dihitung ulang.'."\n\nAlasan pembatalan (wajib):")); if (r && r.trim().length >= 5) { $refs.reason.value = r.trim(); $el.submit() } else if (r !== null) { alert('Alasan minimal 5 karakter.') }">
+                                            @csrf
+                                            <input type="hidden" name="reason" x-ref="reason" />
+                                            <button type="submit" class="text-theme-xs font-medium text-error-500 hover:text-error-600">Batalkan</button>
+                                        </form>
+                                    @endif
+                                </td>
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-5 py-6 text-center text-theme-sm text-gray-500 dark:text-gray-400">Belum ada data iuran.</td>
+                                <td colspan="7" class="px-5 py-6 text-center text-theme-sm text-gray-500 dark:text-gray-400">Belum ada data iuran.</td>
                             </tr>
                         @endforelse
                     </tbody>

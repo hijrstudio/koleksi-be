@@ -1,6 +1,8 @@
 <?php
 
 use App\Enums\ContentStatus;
+use App\Models\Event;
+use App\Models\EventCategory;
 use App\Models\ForumCategory;
 use App\Models\ForumDiscussion;
 use App\Models\GuideArticle;
@@ -65,7 +67,7 @@ test('hidden or unknown content cannot be saved and disappears from the list', f
     expect($this->getJson(BOOKMARKS)->json('data'))->toBe([]);
 
     $this->putJson(BOOKMARKS, ['type' => 'discussion', 'slug' => $this->discussion->slug])->assertNotFound();
-    $this->putJson(BOOKMARKS, ['type' => 'event', 'slug' => 'x'])->assertUnprocessable();
+    $this->putJson(BOOKMARKS, ['type' => 'gallery', 'slug' => 'x'])->assertUnprocessable();
     $this->putJson(BOOKMARKS, ['type' => 'news', 'slug' => '../etc/passwd'])->assertUnprocessable();
     $draft = News::factory()->create();
     $this->putJson(BOOKMARKS, ['type' => 'news', 'slug' => $draft->slug])->assertNotFound();
@@ -80,4 +82,27 @@ test('members only see and change their own bookmarks', function () {
     $this->getJson(BOOKMARKS."/status?type=news&slug={$this->news->slug}")->assertJsonPath('data.saved', false);
     $this->deleteJson(BOOKMARKS, ['type' => 'news', 'slug' => $this->news->slug])->assertOk();
     expect(MemberBookmark::where('member_id', $other->id)->count())->toBe(1);
+});
+
+test('a member saves an event; a hidden event cannot be saved and drops off the list', function () {
+    Sanctum::actingAs($this->member, ['member']);
+    $category = EventCategory::factory()->published()->create();
+    $event = Event::factory()->published()->for($category, 'category')
+        ->create(['title' => ['id' => 'Touring EV', 'en' => 'EV Touring']]);
+    $draft = Event::factory()->for($category, 'category')->create();
+
+    $this->putJson(BOOKMARKS, ['type' => 'event', 'slug' => $event->slug])->assertOk()->assertJsonPath('data.saved', true);
+    $this->getJson(BOOKMARKS."/status?type=event&slug={$event->slug}")->assertJsonPath('data.saved', true);
+    $this->getJson(BOOKMARKS.'?lang=en')->assertOk()
+        ->assertJsonPath('data.0.type', 'event')
+        ->assertJsonPath('data.0.slug', $event->slug)
+        ->assertJsonPath('data.0.title', 'EV Touring');
+
+    $this->putJson(BOOKMARKS, ['type' => 'event', 'slug' => $draft->slug])->assertNotFound();
+
+    $event->update(['status' => ContentStatus::Draft]);
+    $this->getJson(BOOKMARKS)->assertOk()->assertJsonCount(0, 'data');
+
+    $event->update(['status' => ContentStatus::Published]);
+    $this->deleteJson(BOOKMARKS, ['type' => 'event', 'slug' => $event->slug])->assertOk()->assertJsonPath('data.saved', false);
 });

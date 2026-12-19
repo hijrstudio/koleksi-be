@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\Member;
 
 use App\Http\Controllers\Controller;
+use App\Models\Event;
 use App\Models\ForumDiscussion;
 use App\Models\GuideArticle;
 use App\Models\Member;
@@ -14,7 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 /**
- * Tombol Simpan (bookmark) member: diskusi forum, berita, artikel panduan. Konten dirujuk lewat tipe + slug.
+ * Tombol Simpan (bookmark) member: diskusi forum, berita, artikel panduan, kegiatan. Konten dirujuk lewat tipe + slug.
  *
  *   GET    /bookmarks?lang=id&page=1      daftar simpanan (terbaru dulu), judul sesuai bahasa
  *   GET    /bookmarks/status?type=&slug=  sudah disimpan?
@@ -116,7 +117,7 @@ class BookmarkController extends Controller
 
     private function title(Model $content, string $lang): string
     {
-        if ($content instanceof News || $content instanceof GuideArticle) {
+        if ($content instanceof News || $content instanceof GuideArticle || $content instanceof Event) {
             $title = (array) $content->title;
 
             return (string) (($title[$lang] ?? null) ?: ($title['id'] ?? ''));

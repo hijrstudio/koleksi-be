@@ -7,14 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Konten yang disimpan member. Tipe = kunci pendek → model + syarat "boleh tampil di website":
- * diskusi yang terbit, berita terbit, artikel yang tampil. Konten yang kemudian disembunyikan / dihapus
+ * diskusi yang terbit, berita terbit, artikel & kegiatan yang tampil. Konten yang kemudian disembunyikan / dihapus
  * otomatis tidak muncul di daftar simpanan (baris simpanannya tetap, tidak bocor).
  */
 class MemberBookmark extends Model
 {
     public const UPDATED_AT = null;
 
-    public const TYPES = ['discussion', 'news', 'article'];
+    public const TYPES = ['discussion', 'news', 'article', 'event'];
 
     /** Batas simpanan per member (cegah penyalahgunaan). */
     public const MAX_PER_MEMBER = 500;
@@ -28,6 +28,7 @@ class MemberBookmark extends Model
             'discussion' => ForumDiscussion::query()->published(),
             'news' => News::query()->published(),
             'article' => GuideArticle::query()->visible(),
+            'event' => Event::query()->visible(),
         };
     }
 }
