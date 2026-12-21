@@ -4,6 +4,7 @@ namespace App\Http\Requests\Cms;
 
 use App\Enums\ContentStatus;
 use App\Models\Event;
+use App\Services\EventRegistrationService;
 use App\Support\GeoCoordinates;
 use App\Support\RichTextSanitizer;
 use Closure;
@@ -121,6 +122,16 @@ class EventRequest extends FormRequest
             'registration_info' => ['nullable', 'array:id,en'],
             'registration_info.id' => ['nullable', 'string', 'max:'.self::MAX_HTML_LENGTH],
             'registration_info.en' => ['nullable', 'string', 'max:'.self::MAX_HTML_LENGTH],
+            // Pendaftaran berbayar di website
+            'registration_open' => ['nullable', 'boolean'],
+            'registration_closes_at' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:start_date'],
+            'price_by_age' => ['nullable', 'boolean'],
+            'price_adult' => ['nullable', 'required_if_accepted:registration_open', 'integer', 'min:0', 'max:'.EventRegistrationService::MAX_QRIS_AMOUNT],
+            'price_child' => ['nullable', 'integer', 'min:0', 'max:'.EventRegistrationService::MAX_QRIS_AMOUNT],
+            'quota' => ['nullable', 'integer', 'min:1', 'max:100000'],
+            'child_max_age' => ['nullable', 'required_if_accepted:registration_open', 'integer', 'min:1', 'max:21'],
+            'toddler_max_age' => ['nullable', 'required_if_accepted:registration_open', 'integer', 'min:0', 'lte:child_max_age'],
+            'shirt_size_enabled' => ['nullable', 'boolean'],
             'status' => ['required', Rule::enum(ContentStatus::class)],
         ];
     }
@@ -154,6 +165,33 @@ class EventRequest extends FormRequest
             'longitude' => $point['lng'] ?? null,
             'registration_info' => $translations('registration_info'),
             'status' => $this->validated('status'),
+            ...$this->registrationData(),
+        ];
+    }
+
+    /**
+     * Harga & batasnya hanya ditulis saat pendaftaran dibuka: menutup pendaftaran tidak menghapus pengaturan lama.
+     *
+     * @return array<string, mixed>
+     */
+    private function registrationData(): array
+    {
+        if (! $this->boolean('registration_open')) {
+            return ['registration_open' => false];
+        }
+
+        $int = fn (string $field): ?int => filled($this->validated($field)) ? (int) $this->validated($field) : null;
+
+        return [
+            'registration_open' => true,
+            'registration_closes_at' => $this->validated('registration_closes_at') ?: null,
+            'quota' => $int('quota'),
+            'price_by_age' => $this->boolean('price_by_age', true),
+            'price_adult' => $int('price_adult'),
+            'price_child' => $int('price_child'),
+            'child_max_age' => $int('child_max_age'),
+            'toddler_max_age' => $int('toddler_max_age'),
+            'shirt_size_enabled' => $this->boolean('shirt_size_enabled'),
         ];
     }
 
@@ -173,6 +211,12 @@ class EventRequest extends FormRequest
             'location_gmap' => 'titik Google Maps',
             'registration_info.id' => 'info pendaftaran (ID)',
             'registration_info.en' => 'info pendaftaran (EN)',
+            'registration_closes_at' => 'batas akhir pendaftaran',
+            'price_adult' => 'harga',
+            'price_child' => 'harga anak',
+            'quota' => 'kuota',
+            'child_max_age' => 'batas usia anak',
+            'toddler_max_age' => 'batas usia balita',
             'status' => 'status',
         ];
     }
@@ -183,6 +227,11 @@ class EventRequest extends FormRequest
             'slug.unique' => 'Slug ini sudah dipakai event lain.',
             'slug.regex' => 'Slug hanya boleh huruf kecil, angka, dan tanda hubung (-).',
             'end_date.after_or_equal' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.',
+            'registration_closes_at.before_or_equal' => 'Batas akhir pendaftaran tidak boleh setelah tanggal mulai.',
+            'price_adult.required_if_accepted' => 'Harga wajib diisi (0 kalau gratis).',
+            'child_max_age.required_if_accepted' => 'Batas usia anak wajib diisi.',
+            'toddler_max_age.required_if_accepted' => 'Batas usia balita wajib diisi.',
+            'toddler_max_age.lte' => 'Batas usia balita tidak boleh melebihi batas usia anak.',
         ];
     }
 

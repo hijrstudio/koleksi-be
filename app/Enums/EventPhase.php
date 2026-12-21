@@ -2,6 +2,7 @@
 
 namespace App\Enums;
 
+use App\Models\Event;
 use Illuminate\Support\Carbon;
 
 /**
@@ -17,11 +18,12 @@ enum EventPhase: string
 
     public static function for(Carbon $start, Carbon $end, ?Carbon $today = null): self
     {
-        $today = ($today ?? now())->copy()->startOfDay();
+        // Dibandingkan per tanggal kalender: hari berganti pukul 00.00 WIB, bukan 07.00 (tengah malam UTC)
+        $today = ($today ?? now(Event::TZ))->toDateString();
 
         return match (true) {
-            $start->copy()->startOfDay()->gt($today) => self::Upcoming,
-            $end->copy()->startOfDay()->lt($today) => self::Done,
+            $start->toDateString() > $today => self::Upcoming,
+            $end->toDateString() < $today => self::Done,
             default => self::Ongoing,
         };
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Cms;
 
 use App\Http\Controllers\Controller;
+use App\Models\EventRegistration;
 use App\Models\Member;
 use App\Models\MemberDue;
 use App\Models\Payment;
@@ -57,7 +58,7 @@ class TransactionController extends Controller
         return response()->streamDownload(function () use ($filters) {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
-            fputcsv($out, ['Tanggal (WIB)', 'Sumber', 'Status', 'No. Lambung', 'Nama', 'Referensi', 'Ref. YODU', 'Metode / Channel', 'Nominal', 'Neto', 'MDR', 'Dicatat oleh', 'Cek YODU', 'Catatan cek']);
+            fputcsv($out, ['Tanggal (WIB)', 'Sumber', 'Status', 'No. Lambung', 'Nama', 'Referensi', 'Tagihan', 'Ref. YODU', 'Metode / Channel', 'Nominal', 'Neto', 'MDR', 'Dicatat oleh', 'Cek YODU', 'Catatan cek']);
 
             $this->report->query($filters)->orderByDesc('tx_at')->orderByDesc('row_id')
                 ->chunk(500, function (Collection $rows) use ($out) {
@@ -72,6 +73,7 @@ class TransactionController extends Controller
                             $member?->noLambungLabel(),
                             $member?->nama_lengkap,
                             $row->ref,
+                            self::billLabel($row, $d),
                             $row->gateway_ref,
                             $row->method,
                             $row->amount,
@@ -109,7 +111,8 @@ class TransactionController extends Controller
         return response()->json([
             'paid' => $paid,
             'status' => $payment->reconcile_status,
-            'note' => $paid ? 'Pembayaran disinkronkan: iuran member sudah lunas.' : ($payment->failure_reason ?: $payment->reconcile_note),
+            'note' => $paid ? ($payment->failure_reason ?: 'Pembayaran disinkronkan: '
+                .($payment->purpose === Payment::PURPOSE_EVENT ? 'pendaftaran kegiatan' : 'iuran member').' sudah lunas.') : ($payment->failure_reason ?: $payment->reconcile_note),
         ], $paid ? 200 : 422);
     }
 
@@ -137,22 +140,25 @@ class TransactionController extends Controller
      * Data pelengkap untuk baris satu halaman: member, pembayaran QRIS (+ tagihan yang dilunasi), iuran admin,
      * nama admin — masing-masing satu query.
      *
-     * @return array{members: Collection, payments: Collection, dues: Collection, admins: Collection}
+     * @return array{members: Collection, payments: Collection, dues: Collection, registrations: Collection, admins: Collection}
      */
     private function details(Collection $rows): array
     {
         $qrisIds = $rows->where('source', 'qris')->pluck('row_id')->all();
-        $dueIds = $rows->where('source', '!=', 'qris')->pluck('row_id')->all();
+        [$adminEvents, $adminDues] = $rows->where('source', 'admin')->partition(fn (object $row) => $row->purpose === Payment::PURPOSE_EVENT);
 
         return [
             'members' => Member::withTrashed()->whereIn('id', $rows->pluck('member_id')->unique())
                 ->get(['id', 'no_lambung', 'nama_lengkap', 'deleted_at'])->keyBy('id'),
             'payments' => Payment::query()->whereIn('id', $qrisIds)
-                ->with(['dues' => fn ($q) => $q->select(['member_dues.id', 'member_dues.invoice_number', 'member_dues.period_label'])])
-                ->get(['id', 'gateway', 'failure_reason', 'reconciled_at', 'reconcile_status', 'reconcile_note', 'expired_at', 'status'])
+                ->with(['dues' => fn ($q) => $q->select(['member_dues.id', 'member_dues.invoice_number', 'member_dues.period_label']),
+                    'eventRegistration:id,event_id,code,persons', 'eventRegistration.event:id,title'])
+                ->get(['id', 'event_registration_id', 'gateway', 'failure_reason', 'reconciled_at', 'reconcile_status', 'reconcile_note', 'expired_at', 'status'])
                 ->keyBy('id'),
-            'dues' => MemberDue::query()->whereIn('id', $dueIds)
+            'dues' => MemberDue::query()->whereIn('id', $adminDues->pluck('row_id'))
                 ->get(['id', 'period_label', 'notes'])->keyBy('id'),
+            'registrations' => EventRegistration::query()->whereIn('id', $adminEvents->pluck('row_id'))
+                ->with('event:id,title')->get(['id', 'event_id', 'code', 'persons'])->keyBy('id'),
             'admins' => User::query()->whereIn('id', $rows->pluck('recorded_by')->filter()->unique())->pluck('name', 'id'),
         ];
     }
@@ -162,11 +168,29 @@ class TransactionController extends Controller
         return [
             'registration' => 'QRIS Pendaftaran',
             'dues' => 'QRIS Iuran',
+            'event' => 'QRIS Kegiatan',
             'admin' => 'Dicatat admin',
         ][$source] ?? $source;
     }
 
-    /** Label baris: QRIS menurut tujuannya (pendaftaran / iuran), selain itu sumbernya. */
+    /** Yang dibayar: periode iuran, atau judul kegiatan + jumlah peserta. */
+    public static function billLabel(object $row, array $details): string
+    {
+        $payment = $row->source === 'qris' ? ($details['payments'][$row->row_id] ?? null) : null;
+        $registration = $payment?->eventRegistration
+            ?? ($row->source === 'admin' && $row->purpose === Payment::PURPOSE_EVENT ? ($details['registrations'][$row->row_id] ?? null) : null);
+
+        if ($registration) {
+            return $registration->event->translate('title', 'id')." ({$registration->persons} orang)";
+        }
+        if ($payment) {
+            return $payment->dues->pluck('period_label')->implode(', ') ?: '—';
+        }
+
+        return $row->purpose === Payment::PURPOSE_EVENT ? '—' : ($details['dues'][$row->row_id]?->period_label ?? '—');
+    }
+
+    /** Label baris: QRIS menurut tujuannya (pendaftaran / iuran / kegiatan), selain itu sumbernya. */
     public static function rowLabel(object $row): string
     {
         return self::sourceLabel($row->source === 'qris' ? ($row->purpose ?: 'dues') : $row->source);

@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,6 +23,9 @@ class Event extends Model
     public const DISK = 'public';
 
     public const DIRECTORY = 'events';
+
+    /** Hari kegiatan & batas pendaftaran mengikuti WIB (aplikasi berjalan di UTC). */
+    public const TZ = 'Asia/Jakarta';
 
     /**
      * slug & created_by / updated_by sengaja tidak fillable: diisi eksplisit / otomatis.
@@ -39,6 +43,15 @@ class Event extends Model
         'latitude',
         'longitude',
         'registration_info',
+        'registration_open',
+        'registration_closes_at',
+        'quota',
+        'price_by_age',
+        'price_adult',
+        'price_child',
+        'child_max_age',
+        'toddler_max_age',
+        'shirt_size_enabled',
         'status',
     ];
 
@@ -59,6 +72,15 @@ class Event extends Model
             'end_date' => 'date',
             'latitude' => 'float',
             'longitude' => 'float',
+            'registration_open' => 'boolean',
+            'registration_closes_at' => 'date',
+            'quota' => 'integer',
+            'price_by_age' => 'boolean',
+            'price_adult' => 'integer',
+            'price_child' => 'integer',
+            'child_max_age' => 'integer',
+            'toddler_max_age' => 'integer',
+            'shirt_size_enabled' => 'boolean',
             'status' => ContentStatus::class,
         ];
     }
@@ -85,6 +107,11 @@ class Event extends Model
         return Attribute::set(fn ($value) => $value ? Carbon::parse($value)->toDateString() : null);
     }
 
+    protected function registrationClosesAt(): Attribute
+    {
+        return Attribute::set(fn ($value) => $value ? Carbon::parse($value)->toDateString() : null);
+    }
+
     protected static function slugFallback(): string
     {
         return 'event';
@@ -93,6 +120,56 @@ class Event extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(EventCategory::class, 'event_category_id');
+    }
+
+    public function registrations(): HasMany
+    {
+        return $this->hasMany(EventRegistration::class);
+    }
+
+    /** Hari terakhir pendaftaran (Y-m-d, WIB): sesuai isian admin, atau sehari sebelum kegiatan. */
+    public function registrationDeadline(): string
+    {
+        return ($this->registration_closes_at ?? $this->start_date->copy()->subDay())->toDateString();
+    }
+
+    public function isRegistrationOpen(): bool
+    {
+        return $this->registration_open && now(self::TZ)->toDateString() <= $this->registrationDeadline();
+    }
+
+    /** Sisa kuota; null = tanpa batas. */
+    public function seatsLeft(?int $exceptRegistration = null): ?int
+    {
+        if ($this->quota === null) {
+            return null;
+        }
+
+        $taken = (int) $this->registrations()->holdingSeats()
+            ->when($exceptRegistration, fn (Builder $q) => $q->whereKeyNot($exceptRegistration))
+            ->sum('persons');
+
+        return max(0, $this->quota - $taken);
+    }
+
+    /** Kategori peserta dari usianya pada tanggal mulai kegiatan; tanpa usia = dewasa. Satu harga: semua "umum". */
+    public function participantCategory(?int $age): string
+    {
+        return match (true) {
+            $this->price_by_age === false => EventParticipant::GENERAL,
+            $age === null, $age >= $this->child_max_age => EventParticipant::ADULT,
+            $age < $this->toddler_max_age => EventParticipant::TODDLER,
+            default => EventParticipant::CHILD,
+        };
+    }
+
+    public function priceFor(string $category): int
+    {
+        return match ($category) {
+            EventParticipant::TODDLER => 0,
+            EventParticipant::CHILD => $this->price_child ?? $this->price_adult,
+            default => $this->price_adult,
+        };
     }
 
     /**
@@ -156,7 +233,7 @@ class Event extends Model
      */
     public function scopePhase(Builder $query, EventPhase $phase, mixed $today = null): void
     {
-        $today = ($today ? Carbon::parse($today) : now())->toDateString();
+        $today = ($today ? Carbon::parse($today) : now(self::TZ))->toDateString();
 
         match ($phase) {
             EventPhase::Upcoming => $query->where('start_date', '>', $today)->orderBy('start_date'),

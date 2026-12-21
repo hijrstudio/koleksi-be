@@ -90,6 +90,7 @@ test('the report lists QRIS payments and dues recorded by an admin, marked apart
     expect($summary['by_source'])->toBe([
         'registration' => ['count' => 1, 'gross' => 500000],
         'dues' => ['count' => 1, 'gross' => 300000],
+        'event' => ['count' => 0, 'gross' => 0],
         'admin' => ['count' => 1, 'gross' => 500000],
     ]);
     $this->actingAs($this->admin)->get(route('transactions.index', ['status' => 'expired']))->assertOk()

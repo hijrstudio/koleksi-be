@@ -2,11 +2,13 @@
 
 namespace App\Payments;
 
+use App\Models\EventRegistration;
 use App\Models\Member;
 use App\Models\MemberDue;
 use App\Models\Payment;
 use App\Payments\Contracts\PaymentGateway;
 use App\Payments\Data\TxStatus;
+use App\Services\EventRegistrationConfirmer;
 use App\Services\MemberRegistrationService;
 use App\Services\MembershipService;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -18,10 +20,11 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Alur pembayaran iuran via QRIS:
+ * Alur pembayaran QRIS (iuran, biaya pendaftaran anggota, pendaftaran kegiatan):
  *   checkout() → QR dibuat di gateway   (klik "Bayar Iuran")
  *   refresh()  → cek status, maks 1x / 5 detik per transaksi   (polling FE & scheduler)
- *   apply()    → terapkan status dari callback / cek status: payments → member_dues → members
+ *   apply()    → terapkan status dari callback / cek status: payments → member_dues → members,
+ *                atau payments → event_registrations untuk kegiatan
  *
  * Dipakai anggota (dasbor) dan pendaftar baru yang belum membayar (halaman /daftar/bayar): iuran pertama yang lunas
  * mengaktifkan pendaftar (MemberRegistrationService::activate, No. lambung diberikan saat itu).
@@ -41,6 +44,7 @@ class PaymentService
         private BillingResolver $billing,
         private MembershipService $membership,
         private MemberRegistrationService $registrations,
+        private EventRegistrationConfirmer $events,
     ) {}
 
     /**
@@ -72,8 +76,8 @@ class PaymentService
             throw ValidationException::withMessages(['payment' => 'Nominal iuran belum diatur pengurus.']);
         }
 
-        // QR lama yang masih pending
-        $open = $member->payments()->pending()->with('items')->latest('id')->first();
+        // QR iuran lama yang masih pending (QR pendaftaran kegiatan tidak ikut diganti)
+        $open = $member->payments()->pending()->where('purpose', '!=', Payment::PURPOSE_EVENT)->with('items')->latest('id')->first();
         if ($open) {
             $sameBill = $open->amount === $amount
                 && $open->items->pluck('member_due_id')->sort()->values()->all() === $dues->pluck('id')->sort()->values()->all();
@@ -83,13 +87,8 @@ class PaymentService
             }
 
             // Mungkin sudah dibayar barusan → cek dulu sebelum dibatalkan
-            $open = $this->refresh($open, force: true);
-            if ($open->status === Payment::SUCCESS) {
+            if ($this->close($open, 'Diganti QR baru')->status === Payment::SUCCESS) {
                 throw ValidationException::withMessages(['payment' => 'Pembayaran sebelumnya sudah berhasil. Muat ulang halaman.']);
-            }
-            if ($open->isPending()) {
-                rescue(fn () => $this->gateway->cancelQr($open), report: true);
-                $open->update(['status' => Payment::CANCELLED, 'failure_reason' => 'Diganti QR baru']);
             }
         }
 
@@ -115,6 +114,55 @@ class PaymentService
             return $payment;
         });
 
+        return $this->issueQr($payment)->load('dues');
+    }
+
+    /**
+     * QRIS untuk pendaftaran kegiatan; QR yang masih berlaku dipakai ulang.
+     * Aturan kuota, harga & penguncian ada di EventRegistrationService.
+     *
+     * @throws ValidationException
+     */
+    public function checkoutEvent(EventRegistration $registration): Payment
+    {
+        $open = $registration->payments()->pending()->latest('id')->first();
+        if ($open) {
+            if ($open->qr_string && $open->expired_at?->gt(now()->addSeconds(self::REUSE_MIN_SECONDS))) {
+                return $open;
+            }
+            if ($this->close($open, 'Diganti QR baru')->status === Payment::SUCCESS) {
+                throw ValidationException::withMessages(['payment' => 'Pembayaran sebelumnya sudah berhasil. Muat ulang halaman.']);
+            }
+        }
+
+        return $this->issueQr(Payment::create([
+            'member_id' => $registration->member_id,
+            'event_registration_id' => $registration->id,
+            'gateway' => $this->gateway->name(),
+            'purpose' => Payment::PURPOSE_EVENT,
+            // KLKE + ID kegiatan → beda dari iuran (KLK0007-...) & pendaftaran anggota (KLKR00123-...)
+            'merchant_ref' => sprintf('KLKE%05d-%s-%s', $registration->event_id,
+                now('Asia/Jakarta')->format('ymdHis'), Str::upper(Str::random(6))),
+            'amount' => $registration->total,
+            'status' => Payment::PENDING,
+        ]));
+    }
+
+    /** Tutup QR yang belum dibayar. Dicek dulu ke gateway: kalau ternyata lunas, hasilnya SUCCESS (tidak dibatalkan). */
+    public function close(Payment $payment, string $reason): Payment
+    {
+        $payment = $this->refresh($payment, force: true);
+        if ($payment->isPending()) {
+            rescue(fn () => $this->gateway->cancelQr($payment), report: true);
+            $payment->update(['status' => Payment::CANCELLED, 'failure_reason' => $reason]);
+        }
+
+        return $payment;
+    }
+
+    /** Minta QR ke gateway untuk pembayaran yang sudah tersimpan. */
+    private function issueQr(Payment $payment): Payment
+    {
         try {
             $qr = $this->gateway->createQr($payment);
         } catch (Throwable $e) {
@@ -133,7 +181,7 @@ class PaymentService
             'response_payload' => $qr->response,
         ]);
 
-        return $payment->load('dues');
+        return $payment;
     }
 
     /**
@@ -233,11 +281,18 @@ class PaymentService
             $payment->gateway_ref ??= $tx->gatewayRef;
             $payment->payment_channel = $tx->channel ?? $payment->payment_channel;
 
+            // Sudah dikembalikan manual (kegiatan) → status LUNAS dari gateway tidak menghidupkannya lagi
+            if ($payment->status === Payment::REFUNDED) {
+                $payment->save();
+
+                return true;
+            }
+
             // Sudah lunas → abaikan duplikat; refund dicatat untuk ditindaklanjuti admin
             if ($payment->status === Payment::SUCCESS) {
                 if ($tx->status === TxStatus::REFUNDED) {
                     $payment->status = Payment::REFUNDED;
-                    Log::warning('Pembayaran iuran di-refund gateway', ['ref' => $payment->merchant_ref]);
+                    Log::warning('Pembayaran di-refund gateway', ['ref' => $payment->merchant_ref]);
                 }
                 $payment->save();
 
@@ -265,7 +320,11 @@ class PaymentService
                         'failure_reason' => null,
                     ])->save();
 
-                    $this->settleDues($payment);
+                    if ($payment->purpose === Payment::PURPOSE_EVENT) {
+                        $this->events->confirmPaid($payment);
+                    } else {
+                        $this->settleDues($payment);
+                    }
                     break;
 
                 case TxStatus::FAILED:

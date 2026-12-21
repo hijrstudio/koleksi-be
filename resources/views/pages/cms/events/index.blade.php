@@ -19,6 +19,12 @@
         </div>
     @endif
 
+    @if (session('error'))
+        <div class="border-error-500 bg-error-50 dark:border-error-500/30 dark:bg-error-500/15 mb-6 rounded-xl border p-4">
+            <p class="text-sm text-gray-700 dark:text-gray-300">{{ session('error') }}</p>
+        </div>
+    @endif
+
     <div class="rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
         <!-- Tab fase (dihitung dari tanggal mulai & selesai) -->
         <div class="flex gap-6 overflow-x-auto border-b border-gray-100 px-5 dark:border-gray-800">
@@ -133,6 +139,12 @@
                             </td>
                             <td class="px-5 py-4">
                                 <div class="flex items-center justify-end gap-2">
+                                    @if (($event->registration_open || $event->registrations_count) && auth()->user()->can('event-registrations.view'))
+                                        <a href="{{ route('events.registrations.index', $event) }}"
+                                            class="rounded-lg border border-gray-300 px-3 py-1.5 text-theme-sm font-medium whitespace-nowrap text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.03]">
+                                            Peserta ({{ (int) $event->confirmed_persons }}{{ $event->quota ? '/'.$event->quota : '' }})
+                                        </a>
+                                    @endif
                                     @can('update', $event)
                                         <a href="{{ route('events.edit', $event) }}"
                                             class="rounded-lg border border-gray-300 px-3 py-1.5 text-theme-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-white/[0.03]">

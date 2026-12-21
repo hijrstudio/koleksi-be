@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Satu QRIS Dynamic untuk melunasi 1..n tagihan iuran (payment_items).
+ * Satu QRIS Dynamic untuk melunasi 1..n tagihan iuran (payment_items), atau satu pendaftaran kegiatan.
  * Status hanya diubah lewat App\Payments\PaymentService.
  */
 class Payment extends Model
@@ -31,8 +31,11 @@ class Payment extends Model
 
     public const PURPOSE_DUES = 'dues';
 
+    /** Pendaftaran kegiatan (event_registration_id terisi, tanpa payment_items). */
+    public const PURPOSE_EVENT = 'event';
+
     protected $fillable = [
-        'member_id', 'gateway', 'purpose', 'merchant_ref', 'gateway_ref', 'gateway_qr_id',
+        'member_id', 'event_registration_id', 'gateway', 'purpose', 'merchant_ref', 'gateway_ref', 'gateway_qr_id',
         'amount', 'net_amount', 'mdr_amount', 'handling_fee', 'status',
         'qr_string', 'payment_channel', 'expired_at', 'paid_at', 'last_checked_at',
         'request_payload', 'response_payload', 'last_callback', 'failure_reason',
@@ -60,6 +63,11 @@ class Payment extends Model
     public function member(): BelongsTo
     {
         return $this->belongsTo(Member::class);
+    }
+
+    public function eventRegistration(): BelongsTo
+    {
+        return $this->belongsTo(EventRegistration::class);
     }
 
     public function items(): HasMany

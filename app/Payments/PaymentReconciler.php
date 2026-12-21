@@ -71,6 +71,9 @@ class PaymentReconciler
                 ? [self::MISMATCH, "Nominal berbeda. YODU: {$theirs}; sistem: {$rupiah($payment->amount)}", false]
                 : [self::MATCH, "Cocok. YODU: {$theirs}", false];
         }
+        if ($theirsPaid && $payment->status === Payment::REFUNDED) {
+            return [self::MATCH, "Sudah dikembalikan manual. YODU: {$theirs}", false];
+        }
         if ($theirsPaid) {
             return [self::MISMATCH, "YODU sudah LUNAS ({$theirs}), sistem masih ".strtoupper($payment->status).'.', true];
         }

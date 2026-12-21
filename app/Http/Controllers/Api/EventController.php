@@ -7,6 +7,8 @@ use App\Http\Requests\Api\EventIndexRequest;
 use App\Http\Resources\EventCardResource;
 use App\Models\Event;
 use App\Models\EventCategory;
+use App\Models\EventParticipant;
+use App\Services\EventRegistrationService;
 use App\Support\JsonSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -68,7 +70,9 @@ class EventController extends Controller
     public function show(Request $request, string $slug): JsonResponse
     {
         $event = Event::query()
-            ->select([...self::CARD_COLUMNS, 'description', 'latitude', 'longitude', 'registration_info'])
+            ->select([...self::CARD_COLUMNS, 'description', 'latitude', 'longitude', 'registration_info',
+                'registration_open', 'registration_closes_at', 'quota', 'price_by_age', 'price_adult', 'price_child',
+                'child_max_age', 'toddler_max_age', 'shirt_size_enabled'])
             ->visible()
             ->with('category:id,name')
             ->where('slug', $slug)
@@ -93,6 +97,7 @@ class EventController extends Controller
                 ],
                 'description' => $this->localized($event->description), // HTML tersanitasi
                 'registration_info' => $event->registration_info ? $this->localized($event->registration_info) : null,
+                'registration' => $this->registration($event),
                 'latitude' => $event->latitude,
                 'longitude' => $event->longitude,
                 'maps_url' => $event->maps_url,
@@ -118,6 +123,38 @@ class EventController extends Controller
                 'name' => $this->localized($category->name),
             ]),
         ]);
+    }
+
+    /**
+     * Pengaturan pendaftaran berbayar; null bila tidak dibuka lewat website.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function registration(Event $event): ?array
+    {
+        if (! $event->registration_open) {
+            return null;
+        }
+
+        $left = $event->seatsLeft();
+
+        return [
+            'state' => match (true) {
+                ! $event->isRegistrationOpen() => 'closed',
+                $left === 0 => 'full',
+                default => 'open',
+            },
+            'closes_at' => $event->registrationDeadline(),
+            'price_by_age' => $event->price_by_age,   // false = price_adult berlaku untuk semua peserta
+            'price_adult' => $event->price_adult,
+            'price_child' => $event->priceFor(EventParticipant::CHILD),
+            'child_max_age' => $event->child_max_age,
+            'toddler_max_age' => $event->toddler_max_age,
+            'quota' => $event->quota,
+            'seats_left' => $left,
+            'shirt_sizes' => $event->shirt_size_enabled ? EventParticipant::SHIRT_SIZES : [],
+            'max_participants' => EventRegistrationService::MAX_PARTICIPANTS,
+        ];
     }
 
     /**

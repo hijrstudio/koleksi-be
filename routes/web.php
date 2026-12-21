@@ -5,6 +5,7 @@ use App\Http\Controllers\Cms\AboutUsController;
 use App\Http\Controllers\Cms\DashboardController;
 use App\Http\Controllers\Cms\EventCategoryController;
 use App\Http\Controllers\Cms\EventController;
+use App\Http\Controllers\Cms\EventRegistrationController;
 use App\Http\Controllers\Cms\EventVideoController;
 use App\Http\Controllers\Cms\FaqController;
 use App\Http\Controllers\Cms\ForumCategoryController;
@@ -96,6 +97,14 @@ Route::middleware(['auth', 'role:'.implode('|', User::CMS_ROLES)])->group(functi
     // kegiatan
     Route::resource('event-categories', EventCategoryController::class)->except('show');
     Route::resource('events', EventController::class)->except('show');
+    Route::prefix('events/{event}/registrations')->name('events.registrations.')->controller(EventRegistrationController::class)
+        ->scopeBindings()->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/export', 'export')->name('export');
+            Route::post('/{registration}/pay', 'pay')->name('pay');
+            Route::post('/{registration}/cancel', 'cancel')->name('cancel');
+            Route::post('/{registration}/refund', 'refund')->name('refund');
+        });
     Route::resource('event-videos', EventVideoController::class)->except('show');
 
     // partner

@@ -19,6 +19,7 @@ use App\Http\Controllers\Api\LatestNewsController;
 use App\Http\Controllers\Api\LegalPageController;
 use App\Http\Controllers\Api\Member\AuthController as MemberAuthController;
 use App\Http\Controllers\Api\Member\BookmarkController as MemberBookmarkController;
+use App\Http\Controllers\Api\Member\EventRegistrationController;
 use App\Http\Controllers\Api\Member\ForumController as MemberForumController;
 use App\Http\Controllers\Api\Member\ForumPollController as MemberForumPollController;
 use App\Http\Controllers\Api\Member\IuranPaymentController;
@@ -230,6 +231,15 @@ Route::prefix('v1/member')->name('api.v1.member.')->group(function () {
 
         Route::get('/playbooks/{playbook}/download', [MemberPlaybookController::class, 'download'])
             ->whereNumber('playbook')->name('playbooks.download');
+
+        // Pendaftaran kegiatan (member + keluarga) & QRIS-nya
+        Route::controller(EventRegistrationController::class)->name('event-registrations.')->group(function () {
+            Route::get('/event-registrations', 'index')->name('index');
+            Route::post('/events/{slug}/registrations', 'store')->where('slug', '[a-z0-9-]{1,190}')
+                ->middleware('throttle:member-payment-create')->name('store');
+            Route::post('/event-registrations/{code}/payment', 'pay')->where('code', '[A-Z0-9\-]{1,32}')
+                ->middleware('throttle:member-payment-create')->name('pay');
+        });
 
         // Bayar iuran (QRIS). Sengaja tanpa syarat "member aktif" — member nonaktif justru yang perlu bayar.
         Route::post('/payments/iuran', [IuranPaymentController::class, 'store'])

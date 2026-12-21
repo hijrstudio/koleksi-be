@@ -19,7 +19,8 @@ use Illuminate\Support\Arr;
 class MemberNotificationResource extends JsonResource
 {
     private const PARAMS = ['changed_at', 'amount', 'period_label', 'renewal_date', 'active_until', 'days_left', 'no_lambung',
-        'actor_name', 'discussion_slug', 'discussion_title'];
+        'actor_name', 'discussion_slug', 'discussion_title',
+        'event_slug', 'event_title', 'event_title_en'];
 
     /**
      * @return array<string, mixed>

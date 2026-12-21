@@ -8,6 +8,7 @@
     $sourceBadge = [
         'registration' => 'bg-success-50 text-success-700 dark:bg-success-500/15 dark:text-success-500',
         'dues' => 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400',
+        'event' => 'bg-blue-light-50 text-blue-light-600 dark:bg-blue-light-500/15 dark:text-blue-light-500',
         'admin' => 'bg-warning-50 text-warning-700 dark:bg-warning-500/15 dark:text-orange-400',
     ];
     $statusLabel = ['success' => 'Lunas', 'pending' => 'Menunggu', 'expired' => 'Kedaluwarsa', 'failed' => 'Gagal', 'cancelled' => 'Dibatalkan', 'refunded' => 'Refund'];
@@ -21,11 +22,12 @@
     @include('pages.cms.forum-discussions.partials.flash')
 
     {{-- Ringkasan (hanya transaksi lunas sesuai filter) --}}
-    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         @foreach ([
             ['Total lunas', $rupiah($summary['gross']), number_format($summary['count']).' transaksi · QRIS neto '.$rupiah($summary['net']).' · MDR '.$rupiah($summary['mdr'])],
             ['QRIS Pendaftaran', $rupiah($summary['by_source']['registration']['gross']), number_format($summary['by_source']['registration']['count']).' transaksi (anggota baru)'],
             ['QRIS Iuran', $rupiah($summary['by_source']['dues']['gross']), number_format($summary['by_source']['dues']['count']).' transaksi (iuran tahunan)'],
+            ['QRIS Kegiatan', $rupiah($summary['by_source']['event']['gross']), number_format($summary['by_source']['event']['count']).' transaksi (pendaftaran kegiatan)'],
             ['Dicatat admin', $rupiah($summary['by_source']['admin']['gross']), number_format($summary['by_source']['admin']['count']).' transaksi (tunai / transfer)'],
         ] as [$label, $value, $hint])
             <div class="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03]">
@@ -90,7 +92,6 @@
                         @php
                             $member = $details['members'][$row->member_id] ?? null;
                             $payment = $row->source === 'qris' ? ($details['payments'][$row->row_id] ?? null) : null;
-                            $due = $row->source !== 'qris' ? ($details['dues'][$row->row_id] ?? null) : null;
                         @endphp
                         <tr class="align-top">
                             <td class="whitespace-nowrap px-5 py-4 text-theme-sm text-gray-700 dark:text-gray-300">{{ Tx::wib($row->tx_at) }}</td>
@@ -120,11 +121,7 @@
                                 @endif
                             </td>
                             <td class="px-5 py-4 text-theme-xs text-gray-500 dark:text-gray-400">
-                                @if ($payment)
-                                    {{ $payment->dues->pluck('period_label')->implode(', ') ?: '—' }}
-                                @else
-                                    {{ $due?->period_label ?? '—' }}
-                                @endif
+                                {{ Tx::billLabel($row, $details) }}
                             </td>
                             <td class="whitespace-nowrap px-5 py-4 text-theme-sm text-gray-800 dark:text-white/90">
                                 {{ $rupiah($row->amount) }}

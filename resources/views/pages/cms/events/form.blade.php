@@ -199,6 +199,8 @@
                 </div>
             @endforeach
 
+            @include('pages.cms.events.partials.registration-settings')
+
             @if ($isEdit)
                 <p class="text-theme-xs text-gray-500 dark:text-gray-400">
                     Dibuat oleh {{ $event->creator?->name ?? '-' }} · {{ $event->created_at?->format('d M Y H:i') }}<br>

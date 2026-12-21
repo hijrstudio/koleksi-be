@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Cms\EventRequest;
 use App\Models\Event;
 use App\Models\EventCategory;
+use App\Models\EventRegistration;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -37,6 +38,8 @@ class EventController extends Controller
 
         $events = $filtered()
             ->with(['category:id,name,status', 'updater:id,name'])
+            ->withCount('registrations')
+            ->withSum(['registrations as confirmed_persons' => fn ($q) => $q->where('status', EventRegistration::CONFIRMED)], 'persons')
             ->when($phase, fn ($q) => $q->phase($phase), fn ($q) => $q->orderByDesc('start_date')->orderByDesc('id'))
             ->paginate(self::PER_PAGE)
             ->withQueryString();
@@ -87,6 +90,10 @@ class EventController extends Controller
     public function destroy(Event $event): RedirectResponse
     {
         Gate::authorize('delete', $event);
+
+        if ($event->registrations()->exists()) {
+            return back()->with('error', 'Event ini sudah punya pendaftar, jadi tidak bisa dihapus. Ubah statusnya ke draft untuk menyembunyikannya.');
+        }
 
         $image = $event->image;
         $event->delete();
