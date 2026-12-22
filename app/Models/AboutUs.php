@@ -27,10 +27,10 @@ class AboutUs extends Model
     public const PLAIN_TEXT_FIELDS = ['visi'];
 
     /** Kolom yang menyimpan path file di DISK (dokumen *_en = versi Inggris, opsional) */
-    public const FILE_FIELDS = ['image', 'aturan_ad_art', 'sponsor_doc', 'mitra_doc', 'aturan_ad_art_en', 'sponsor_doc_en', 'mitra_doc_en'];
+    public const FILE_FIELDS = ['image', 'aturan_ad_art', 'sponsor_doc', 'mitra_doc', 'aturan_ad_art_en', 'sponsor_doc_en', 'mitra_doc_en', 'profil_koleksi', 'profil_koleksi_en'];
 
     /** Dokumen yang punya versi Inggris (kolom *_en). */
-    public const BILINGUAL_DOCS = ['aturan_ad_art', 'sponsor_doc', 'mitra_doc'];
+    public const BILINGUAL_DOCS = ['aturan_ad_art', 'sponsor_doc', 'mitra_doc', 'profil_koleksi'];
 
     public const LOCALES = ['id', 'en'];
 

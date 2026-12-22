@@ -31,12 +31,14 @@ class AboutUsResource extends JsonResource
             'daftar_ulang_anggota' => $this->localized($this->daftar_ulang_anggota),
             'documents' => [
                 'aturan_ad_art' => $this->fileUrl('aturan_ad_art'),
+                'profil_koleksi' => $this->fileUrl('profil_koleksi'),
                 'sponsor' => $this->fileUrl('sponsor_doc'),
                 'mitra' => $this->fileUrl('mitra_doc'),
             ],
             // Untuk halaman EN: dokumen versi Inggris, atau dokumen Indonesia bila versi Inggris belum diunggah
             'documents_en' => [
                 'aturan_ad_art' => $this->documentUrlFor('aturan_ad_art', 'en'),
+                'profil_koleksi' => $this->documentUrlFor('profil_koleksi', 'en'),
                 'sponsor' => $this->documentUrlFor('sponsor_doc', 'en'),
                 'mitra' => $this->documentUrlFor('mitra_doc', 'en'),
             ],

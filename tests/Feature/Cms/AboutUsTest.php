@@ -164,3 +164,33 @@ test('admins upload and remove the english documents', function () {
         'aturan_ad_art_en' => UploadedFile::fake()->create('ad-art.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
     ]))->assertSessionHasErrors('aturan_ad_art_en');
 });
+
+test('admins upload the profil koleksi pdf in both languages', function () {
+    $this->actingAs($this->admin)->get(route('about-us.edit'))->assertOk()
+        ->assertSee('Profil KOLEKSI (English)');
+
+    $this->actingAs($this->admin)->put(route('about-us.update'), aboutUsPayload([
+        'profil_koleksi' => UploadedFile::fake()->create('profil.pdf', 200, 'application/pdf'),
+        'profil_koleksi_en' => UploadedFile::fake()->create('profile.pdf', 200, 'application/pdf'),
+    ]))->assertSessionHasNoErrors();
+
+    $about = AboutUs::current();
+    Storage::disk(AboutUs::DISK)->assertExists([$about->profil_koleksi, $about->profil_koleksi_en]);
+    expect($about->documentUrlFor('profil_koleksi', 'en'))->toBe($about->fileUrl('profil_koleksi_en'))
+        ->and($about->documentUrlFor('profil_koleksi', 'id'))->toBe($about->fileUrl('profil_koleksi'));
+
+    $old = $about->profil_koleksi_en;
+    $this->actingAs($this->admin)->put(route('about-us.update'), aboutUsPayload(['remove_profil_koleksi_en' => '1']))->assertSessionHasNoErrors();
+
+    $about = AboutUs::current();
+    expect($about->profil_koleksi_en)->toBeNull()
+        ->and($about->documentUrlFor('profil_koleksi', 'en'))->toBe($about->fileUrl('profil_koleksi'));
+    Storage::disk(AboutUs::DISK)->assertMissing($old);
+
+    // Hanya PDF
+    foreach (['profil_koleksi', 'profil_koleksi_en'] as $field) {
+        $this->actingAs($this->admin)->put(route('about-us.update'), aboutUsPayload([
+            $field => UploadedFile::fake()->create('profil.docx', 10, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'),
+        ]))->assertSessionHasErrors($field);
+    }
+});

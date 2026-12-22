@@ -97,3 +97,21 @@ test('english documents are served for the english page, falling back to indones
         ->and($res->json('data.documents_en.sponsor'))->toEndWith('about-us/sponsor.pdf')   // belum ada versi EN
         ->and($res->json('data.documents_en.mitra'))->toBeNull();
 });
+
+test('profil koleksi pdf is served per language with indonesian fallback', function () {
+    $about = new AboutUs([
+        'summary' => ['id' => '<p>Ringkasan</p>', 'en' => null],
+        'profil_koleksi' => 'about-us/profil.pdf',
+    ]);
+    $about->id = AboutUs::SINGLETON_ID;
+    $about->save();
+
+    $res = $this->withToken('test-token')->getJson(route('api.v1.about'))->assertOk();
+    expect($res->json('data.documents.profil_koleksi'))->toEndWith('about-us/profil.pdf')
+        ->and($res->json('data.documents_en.profil_koleksi'))->toEndWith('about-us/profil.pdf');
+
+    $about->update(['profil_koleksi_en' => 'about-us/profile-en.pdf']);
+
+    $res = $this->withToken('test-token')->getJson(route('api.v1.about'))->assertOk();
+    expect($res->json('data.documents_en.profil_koleksi'))->toEndWith('about-us/profile-en.pdf');
+});

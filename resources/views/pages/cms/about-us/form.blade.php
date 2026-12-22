@@ -2,6 +2,7 @@
 
 @php
     use App\Http\Requests\Cms\AboutUsRequest;
+    use App\Models\AboutUs;
 
     $labels = AboutUsRequest::LABELS;
     $docAccept = '.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -11,6 +12,7 @@
         ['title' => 'Profil Organisasi', 'fields' => [['profil_organisasi', 'rich', false]], 'files' => []],
         ['title' => 'Visi & Misi', 'fields' => [['visi', 'plain', false], ['misi', 'rich', false]], 'files' => []],
         ['title' => 'Keanggotaan', 'fields' => [['syarat_anggota', 'rich', false], ['daftar_ulang_anggota', 'rich', false]], 'files' => []],
+        ['title' => 'Profil KOLEKSI', 'fields' => [], 'files' => ['profil_koleksi', 'profil_koleksi_en']],
         // Baris 1: Bahasa Indonesia, baris 2: English (opsional)
         ['title' => 'Dokumen', 'fields' => [], 'files' => ['aturan_ad_art', 'sponsor_doc', 'mitra_doc', 'aturan_ad_art_en', 'sponsor_doc_en', 'mitra_doc_en']],
     ];
@@ -24,6 +26,10 @@
             'accept' => '.pdf,application/pdf',
             'hint' => 'PDF (maks '.(AboutUsRequest::MAX_DOC_KB / 1024).' MB).',
         ],
+        'profil_koleksi' => [
+            'accept' => '.pdf,application/pdf',
+            'hint' => 'PDF (maks '.(AboutUsRequest::MAX_DOC_KB / 1024).' MB).',
+        ],
         'sponsor_doc' => [
             'accept' => $docAccept,
             'hint' => 'PDF, DOC, DOCX (maks '.(AboutUsRequest::MAX_DOC_KB / 1024).' MB).',
@@ -34,7 +40,7 @@
         ],
     ];
     // Versi English: jenis file sama, kosong = halaman English memakai dokumen Bahasa Indonesia
-    foreach (['aturan_ad_art', 'sponsor_doc', 'mitra_doc'] as $doc) {
+    foreach (AboutUs::BILINGUAL_DOCS as $doc) {
         $fileFields[$doc.'_en'] = [
             'accept' => $fileFields[$doc]['accept'],
             'hint' => $fileFields[$doc]['hint'].' Opsional — kosong = halaman English memakai dokumen Bahasa Indonesia.',
@@ -86,7 +92,7 @@
                         @endforeach
 
                         @if ($section['files'])
-                            <div class="grid grid-cols-1 gap-6 {{ count($section['files']) > 1 ? 'lg:grid-cols-3' : '' }}">
+                            <div class="grid grid-cols-1 gap-6 {{ match (count($section['files'])) { 1 => '', 2 => 'lg:grid-cols-2', default => 'lg:grid-cols-3' } }}">
                                 @foreach ($section['files'] as $field)
                                     @include('pages.cms.about-us.partials.file-field', [
                                         'field' => $field,
