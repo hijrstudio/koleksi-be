@@ -66,7 +66,8 @@ Route::prefix('v1')->middleware(['frontend.token', 'throttle:600,1'])->group(fun
     Route::get('/events/latest', LatestEventController::class)->name('api.v1.events.latest');
     Route::get('/events', [EventController::class, 'index'])->name('api.v1.events.index');
     Route::get('/events/categories', [EventController::class, 'categories'])->name('api.v1.events.categories');
-    // /events/latest & /events/categories didaftarkan lebih dulu, jadi tidak tertangkap sebagai {slug}
+    Route::get('/events/calendar', [EventController::class, 'calendar'])->name('api.v1.events.calendar');
+    // /events/latest, /events/categories & /events/calendar didaftarkan lebih dulu, jadi tidak tertangkap sebagai {slug}
     Route::get('/events/{slug}', [EventController::class, 'show'])->where('slug', '[a-z0-9-]+')->name('api.v1.events.show');
     // Bukan /events/videos supaya tidak bentrok dengan slug kegiatan
     Route::get('/event-videos', [EventVideoController::class, 'index'])->name('api.v1.event-videos.index');

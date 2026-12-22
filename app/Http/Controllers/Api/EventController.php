@@ -13,6 +13,7 @@ use App\Support\JsonSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * Kalender kegiatan untuk website. Hanya event visible (event & kategorinya published).
@@ -20,6 +21,10 @@ use Illuminate\Http\Request;
 class EventController extends Controller
 {
     private const RELATED_LIMIT = 4;
+
+    private const CALENDAR_LIMIT = 500;
+
+    private const CALENDAR_MAX_DAYS = 731;
 
     private const CARD_COLUMNS = [
         'id', 'event_category_id', 'title', 'slug', 'image', 'start_date', 'end_date', 'location',
@@ -60,6 +65,47 @@ class EventController extends Controller
                 'per_page' => $events->perPage(),
                 'total' => $events->total(),
             ],
+        ]);
+    }
+
+    /**
+     * Kalender Dasbor member: semua kegiatan visible yang hari pelaksanaannya beririsan dengan
+     * rentang from..to (Y-m-d). Default: awal bulan 6 bulan lalu s.d. akhir bulan 12 bulan lagi (WIB).
+     * Data ringkas tanpa paginasi; rentang dibatasi maksimal 2 tahun. 1 query.
+     */
+    public function calendar(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
+
+        $today = now(Event::TZ);
+        $from = isset($validated['from']) ? Carbon::parse($validated['from']) : $today->copy()->subMonthsNoOverflow(6)->startOfMonth();
+        $to = isset($validated['to']) ? Carbon::parse($validated['to']) : $today->copy()->addMonthsNoOverflow(12)->endOfMonth();
+
+        if ($from->diffInDays($to) > self::CALENDAR_MAX_DAYS) {
+            abort(422, 'Rentang kalender maksimal 2 tahun.');
+        }
+
+        $events = Event::query()
+            ->select(['id', 'title', 'slug', 'start_date', 'end_date'])
+            ->visible()
+            ->where('start_date', '<=', $to->toDateString())
+            ->where('end_date', '>=', $from->toDateString())
+            ->orderBy('start_date')
+            ->orderBy('id')
+            ->limit(self::CALENDAR_LIMIT)
+            ->get();
+
+        return response()->json([
+            'data' => $events->map(fn (Event $event) => [
+                'id' => $event->id,
+                'title' => $this->localized($event->title),
+                'slug' => $event->slug,
+                'start_date' => $event->start_date?->toDateString(),
+                'end_date' => ($event->end_date ?? $event->start_date)?->toDateString(),
+            ]),
         ]);
     }
 
