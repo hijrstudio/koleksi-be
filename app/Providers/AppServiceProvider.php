@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Payments\Contracts\PaymentGateway;
 use App\Payments\Gateways\FakeGateway;
 use App\Payments\Gateways\YoduGateway;
+use App\Policies\RolePolicy;
 use App\Services\PointService;
 use App\Support\ContentImages;
 use App\Support\RichTextSanitizer;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
+use Spatie\Permission\Models\Role;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -59,6 +61,9 @@ class AppServiceProvider extends ServiceProvider
             $model::saved(fn ($content) => app(PointService::class)->syncAuthor($type, $content));
             $model::deleted(fn ($content) => app(PointService::class)->syncAuthor($type, $content, deleted: true));
         }
+
+        // Role milik package Spatie: tidak ikut auto-discovery policy
+        Gate::policy(Role::class, RolePolicy::class);
 
         // super-admin boleh melakukan semua aksi tanpa perlu diberi permission satu per satu
         Gate::before(fn (User $user) => $user->hasRole('super-admin') ? true : null);

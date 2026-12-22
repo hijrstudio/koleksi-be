@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Cms\AboutUsController;
+use App\Http\Controllers\Cms\AccountPasswordController;
 use App\Http\Controllers\Cms\DashboardController;
 use App\Http\Controllers\Cms\EventCategoryController;
 use App\Http\Controllers\Cms\EventController;
@@ -30,14 +31,16 @@ use App\Http\Controllers\Cms\NewsController;
 use App\Http\Controllers\Cms\NotificationController;
 use App\Http\Controllers\Cms\PartnerController;
 use App\Http\Controllers\Cms\ReactivationInviteController;
+use App\Http\Controllers\Cms\RoleController;
 use App\Http\Controllers\Cms\SiteContactController;
 use App\Http\Controllers\Cms\SpkluOperatorController;
 use App\Http\Controllers\Cms\SponsorController;
 use App\Http\Controllers\Cms\TransactionController;
+use App\Http\Controllers\Cms\UserController;
 use App\Http\Controllers\Cms\VehicleBrandController;
 use App\Http\Controllers\Cms\VehicleModelController;
 use App\Http\Controllers\LocaleController;
-use App\Models\User;
+use App\Support\CmsPermissions;
 use Illuminate\Support\Facades\Route;
 
 // Locale Switch Route
@@ -53,8 +56,8 @@ Route::post('/logout', [LoginController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
 
-// CMS pages (hanya user yang sudah login & punya role CMS)
-Route::middleware(['auth', 'role:'.implode('|', User::CMS_ROLES)])->group(function () {
+// CMS pages: user login, aktif & punya grup akses. Hak per menu/aksi dicek di controller (policy / Gate).
+Route::middleware(['auth', 'cms'])->group(function () {
     // dashboard pages
     Route::get('/', DashboardController::class)->name('dashboard');
 
@@ -171,71 +174,83 @@ Route::middleware(['auth', 'role:'.implode('|', User::CMS_ROLES)])->group(functi
     Route::get('member-vehicles/uncatalogued', [MemberVehicleCatalogController::class, 'index'])->name('member-vehicles.uncatalogued');
     Route::put('member-vehicles/uncatalogued/link', [MemberVehicleCatalogController::class, 'link'])->name('member-vehicles.uncatalogued.link');
 
+    // pengaturan akses CMS
+    Route::resource('users', UserController::class)->except('show');
+    Route::resource('roles', RoleController::class)->except('show');
+
+    // akun sendiri
+    Route::get('account/password', [AccountPasswordController::class, 'edit'])->name('account.password.edit');
+    Route::put('account/password', [AccountPasswordController::class, 'update'])
+        ->middleware('throttle:10,1')->name('account.password.update');
+
     // lonceng notifikasi
     Route::get('notifications/{id}/open', [NotificationController::class, 'open'])->whereUuid('id')->name('notifications.open');
     Route::post('notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
 
-    // calender pages
-    Route::get('/calendar', function () {
-        return view('pages.calender', ['title' => 'Calendar']);
-    })->name('calendar');
+    // Halaman demo template TailAdmin (tidak ada di sidebar): khusus super-admin
+    Route::middleware('role:'.CmsPermissions::SUPER_ADMIN)->group(function () {
+        // calender pages
+        Route::get('/calendar', function () {
+            return view('pages.calender', ['title' => 'Calendar']);
+        })->name('calendar');
 
-    // profile pages
-    Route::get('/profile', function () {
-        return view('pages.profile', ['title' => 'Profile']);
-    })->name('profile');
+        // profile pages
+        Route::get('/profile', function () {
+            return view('pages.profile', ['title' => 'Profile']);
+        })->name('profile');
 
-    // form pages
-    Route::get('/form-elements', function () {
-        return view('pages.form.form-elements', ['title' => 'Form Elements']);
-    })->name('form-elements');
+        // form pages
+        Route::get('/form-elements', function () {
+            return view('pages.form.form-elements', ['title' => 'Form Elements']);
+        })->name('form-elements');
 
-    // tables pages
-    Route::get('/basic-tables', function () {
-        return view('pages.tables.basic-tables', ['title' => 'Basic Tables']);
-    })->name('basic-tables');
+        // tables pages
+        Route::get('/basic-tables', function () {
+            return view('pages.tables.basic-tables', ['title' => 'Basic Tables']);
+        })->name('basic-tables');
 
-    // pages
-    Route::get('/blank', function () {
-        return view('pages.blank', ['title' => 'Blank']);
-    })->name('blank');
+        // pages
+        Route::get('/blank', function () {
+            return view('pages.blank', ['title' => 'Blank']);
+        })->name('blank');
 
-    // error pages
-    Route::get('/error-404', function () {
-        return view('pages.errors.error-404', ['title' => 'Error 404']);
-    })->name('error-404');
+        // error pages
+        Route::get('/error-404', function () {
+            return view('pages.errors.error-404', ['title' => 'Error 404']);
+        })->name('error-404');
 
-    // chart pages
-    Route::get('/line-chart', function () {
-        return view('pages.chart.line-chart', ['title' => 'Line Chart']);
-    })->name('line-chart');
+        // chart pages
+        Route::get('/line-chart', function () {
+            return view('pages.chart.line-chart', ['title' => 'Line Chart']);
+        })->name('line-chart');
 
-    Route::get('/bar-chart', function () {
-        return view('pages.chart.bar-chart', ['title' => 'Bar Chart']);
-    })->name('bar-chart');
+        Route::get('/bar-chart', function () {
+            return view('pages.chart.bar-chart', ['title' => 'Bar Chart']);
+        })->name('bar-chart');
 
-    // ui elements pages
-    Route::get('/alerts', function () {
-        return view('pages.ui-elements.alerts', ['title' => 'Alerts']);
-    })->name('alerts');
+        // ui elements pages
+        Route::get('/alerts', function () {
+            return view('pages.ui-elements.alerts', ['title' => 'Alerts']);
+        })->name('alerts');
 
-    Route::get('/avatars', function () {
-        return view('pages.ui-elements.avatars', ['title' => 'Avatars']);
-    })->name('avatars');
+        Route::get('/avatars', function () {
+            return view('pages.ui-elements.avatars', ['title' => 'Avatars']);
+        })->name('avatars');
 
-    Route::get('/badge', function () {
-        return view('pages.ui-elements.badges', ['title' => 'Badges']);
-    })->name('badges');
+        Route::get('/badge', function () {
+            return view('pages.ui-elements.badges', ['title' => 'Badges']);
+        })->name('badges');
 
-    Route::get('/buttons', function () {
-        return view('pages.ui-elements.buttons', ['title' => 'Buttons']);
-    })->name('buttons');
+        Route::get('/buttons', function () {
+            return view('pages.ui-elements.buttons', ['title' => 'Buttons']);
+        })->name('buttons');
 
-    Route::get('/image', function () {
-        return view('pages.ui-elements.images', ['title' => 'Images']);
-    })->name('images');
+        Route::get('/image', function () {
+            return view('pages.ui-elements.images', ['title' => 'Images']);
+        })->name('images');
 
-    Route::get('/videos', function () {
-        return view('pages.ui-elements.videos', ['title' => 'Videos']);
-    })->name('videos');
+        Route::get('/videos', function () {
+            return view('pages.ui-elements.videos', ['title' => 'Videos']);
+        })->name('videos');
+    });
 });

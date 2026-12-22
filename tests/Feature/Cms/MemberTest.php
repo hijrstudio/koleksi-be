@@ -176,7 +176,7 @@ test('admin can return status to automatic mode', function () {
 test('user without CMS role cannot change member status', function () {
     $member = Member::factory()->create();
 
-    $this->actingAs(User::factory()->create())
+    $this->actingAs(cmsUser())
         ->put(route('members.status.update', $member), ['status' => 'active', 'reason' => 'x'])
         ->assertForbidden();
 
@@ -184,7 +184,7 @@ test('user without CMS role cannot change member status', function () {
 });
 
 test('member policy follows members.* permissions', function () {
-    $editor = User::factory()->create();
+    $editor = cmsUser();
     $member = Member::factory()->create();
 
     expect($editor->can('viewAny', Member::class))->toBeFalse();

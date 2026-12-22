@@ -153,7 +153,7 @@ test('the CSV export follows the filters and neutralises spreadsheet formulas', 
 });
 
 test('admins without the transactions permission cannot see or check transactions', function () {
-    $editor = User::factory()->create();
+    $editor = cmsUser();
     $payment = txPayment($this->budi);
 
     $this->actingAs($editor)->get(route('transactions.index'))->assertForbidden();

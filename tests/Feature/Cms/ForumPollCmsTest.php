@@ -75,7 +75,7 @@ test('type and options are locked once a member has voted', function () {
 });
 
 test('admins without forum-polls permission cannot manage polls', function () {
-    $editor = User::factory()->create();
+    $editor = cmsUser();
 
     $this->actingAs($editor)->get(route('forum-polls.index'))->assertForbidden();
     $this->actingAs($editor)->post(route('forum-polls.store'), cmsPoll())->assertForbidden();

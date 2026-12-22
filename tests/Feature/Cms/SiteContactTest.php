@@ -83,7 +83,7 @@ test('at most five phones', function () {
 });
 
 test('admins without permission cannot view or change it', function () {
-    $editor = User::factory()->create();
+    $editor = cmsUser();
 
     $this->actingAs($editor)->get(route('site-contact.edit'))->assertForbidden();
     $this->actingAs($editor)->put(route('site-contact.update'), contactPayload())->assertForbidden();

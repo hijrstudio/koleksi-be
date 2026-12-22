@@ -34,7 +34,7 @@ class LoginRequest extends FormRequest
     }
 
     /**
-     * Validasi kredensial + role CMS, dengan rate limit per email & IP.
+     * Validasi kredensial + akses CMS (aktif & punya grup), dengan rate limit per email & IP.
      *
      * @throws ValidationException
      */
@@ -56,11 +56,15 @@ class LoginRequest extends FormRequest
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => 'Akun ini tidak memiliki akses ke CMS.',
+                'email' => $user->is_active
+                    ? 'Akun ini tidak memiliki akses ke CMS.'
+                    : 'Akun ini dinonaktifkan. Hubungi administrator CMS.',
             ]);
         }
 
         RateLimiter::clear($this->throttleKey());
+
+        $user->forceFill(['last_login_at' => now()])->saveQuietly();
 
         return $user;
     }

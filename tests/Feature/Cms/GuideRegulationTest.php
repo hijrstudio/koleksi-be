@@ -117,7 +117,7 @@ test('delete removes the regulation and its pdf', function () {
 });
 
 test('policy follows guide-regulations.* permissions for non super admin roles', function () {
-    $editor = User::factory()->create();
+    $editor = cmsUser();
     $regulation = GuideRegulation::factory()->create();
 
     $this->actingAs($editor)->get(route('guide-regulations.index'))->assertForbidden();

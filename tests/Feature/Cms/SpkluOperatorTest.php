@@ -36,7 +36,7 @@ test('guest cannot access spklu operators', function () {
 });
 
 test('user without permission is forbidden', function () {
-    $user = User::factory()->create();
+    $user = cmsUser();
 
     $this->actingAs($user)->get(route('spklu-operators.index'))->assertForbidden();
     $this->actingAs($user)->post(route('spklu-operators.store'), spkluPayload())->assertForbidden();

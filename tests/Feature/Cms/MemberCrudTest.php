@@ -238,7 +238,7 @@ test('the join date is locked once the member has dues', function () {
 });
 
 test('admins without the permissions cannot add or edit members', function () {
-    $viewer = User::factory()->create();
+    $viewer = cmsUser();
     $viewer->givePermissionTo('members.view');
     $member = Member::factory()->create(['no_lambung' => 42]);
 
@@ -258,7 +258,7 @@ test('region dropdowns load districts and villages for admins only', function ()
     $this->actingAs($this->admin)->getJson(route('members.regions.villages', '31.74.01'))
         ->assertOk()->assertJsonPath('data.0.code', '31.74.01.1001');
 
-    $this->actingAs(User::factory()->create())->getJson(route('members.regions.districts', '31.74'))->assertForbidden();
+    $this->actingAs(cmsUser())->getJson(route('members.regions.districts', '31.74'))->assertForbidden();
 });
 
 test('the delete confirmation encodes the member name safely', function () {

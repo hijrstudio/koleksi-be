@@ -42,13 +42,12 @@ use App\Http\Controllers\Api\SponsorController;
 use App\Http\Controllers\Api\VehicleBrandController;
 use App\Http\Controllers\Api\Webhook\FakePaymentController;
 use App\Http\Controllers\Api\Webhook\YoduCallbackController;
-use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->name('api.auth.login');
 
-    Route::middleware(['auth:sanctum', 'role:'.implode('|', User::CMS_ROLES)])->group(function () {
+    Route::middleware(['auth:sanctum', 'cms'])->group(function () {
         Route::get('/me', [AuthController::class, 'me'])->name('api.auth.me');
         Route::post('/logout', [AuthController::class, 'logout'])->name('api.auth.logout');
     });

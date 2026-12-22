@@ -125,7 +125,7 @@ test('admins preview and send the blast from the CMS, and a second click inside 
 
 test('admins without the notify permission cannot open or send', function () {
     $this->seed(RoleSeeder::class);
-    $editor = User::factory()->create();
+    $editor = cmsUser();
     lapsedMember(1);
 
     $this->actingAs($editor)->get(route('members.reactivation'))->assertForbidden();

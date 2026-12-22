@@ -124,7 +124,7 @@ test('delete removes the video and its uploaded thumbnail', function () {
 });
 
 test('policy follows event-videos.* permissions for non super admin roles', function () {
-    $editor = User::factory()->create();
+    $editor = cmsUser();
     $video = EventVideo::factory()->create();
 
     expect($editor->can('viewAny', EventVideo::class))->toBeFalse();

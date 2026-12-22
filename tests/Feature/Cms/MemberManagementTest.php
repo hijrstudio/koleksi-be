@@ -68,7 +68,7 @@ test('admin soft deletes a member: hidden, logged out, history and number kept',
 });
 
 test('the list offers edit and delete only to admins with the permission', function () {
-    $viewer = User::factory()->create();
+    $viewer = cmsUser();
     $viewer->givePermissionTo('members.view');
     $query = ['draw' => 1, 'start' => 0, 'length' => 10];
 

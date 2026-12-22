@@ -129,7 +129,7 @@ test('delete removes the record and its file', function () {
 });
 
 test('user without a CMS role is forbidden', function () {
-    $user = User::factory()->create();
+    $user = cmsUser();
     $banner = HeroBanner::factory()->create();
 
     $this->actingAs($user)->get(route('hero-banners.index'))->assertForbidden();
@@ -139,7 +139,7 @@ test('user without a CMS role is forbidden', function () {
 });
 
 test('policy follows hero-banners.* permissions for non super admin roles', function () {
-    $editor = User::factory()->create();
+    $editor = cmsUser();
     $banner = HeroBanner::factory()->create();
 
     expect($editor->can('viewAny', HeroBanner::class))->toBeFalse()

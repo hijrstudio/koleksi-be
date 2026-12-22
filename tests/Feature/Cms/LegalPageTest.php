@@ -74,7 +74,7 @@ test('the Indonesian text is required, English is optional and oversized input i
 });
 
 test('only admins with site-settings permission can open or save legal pages', function () {
-    $member = User::factory()->create();
+    $member = cmsUser();
 
     $this->actingAs($member)->get(route('legal-pages.edit', 'syarat-ketentuan'))->assertForbidden();
     $this->actingAs($member)->put(route('legal-pages.update', 'syarat-ketentuan'), ['content_id' => '<p>x</p>'])->assertForbidden();

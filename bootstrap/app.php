@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureCmsAccess;
 use App\Http\Middleware\EnsureFrontendToken;
 use App\Http\Middleware\EnsureMember;
 use App\Http\Middleware\SetLocale;
@@ -30,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role_or_permission' => RoleOrPermissionMiddleware::class,
             'frontend.token' => EnsureFrontendToken::class,
             'member' => EnsureMember::class,
+            'cms' => EnsureCmsAccess::class,
         ]);
 
         // Guest -> halaman login, user yang sudah login -> dashboard

@@ -172,6 +172,27 @@ class MenuHelper
         ];
     }
 
+    /** Pengaturan akses CMS (user admin & grup hak akses). */
+    public static function getSettingsItems()
+    {
+        return [
+            [
+                'icon' => 'user-profile',
+                'name' => 'User CMS',
+                'path' => '/users',
+                'match' => '/users',
+                'can' => 'users.view',
+            ],
+            [
+                'icon' => 'authentication',
+                'name' => 'Grup Akses',
+                'path' => '/roles',
+                'match' => '/roles',
+                'can' => 'roles.view',
+            ],
+        ];
+    }
+
     public static function getMainNavItems()
     {
         return [
@@ -282,6 +303,10 @@ class MenuHelper
             [
                 'title' => 'Content Website',
                 'items' => self::getContentWebsiteItems(),
+            ],
+            [
+                'title' => 'Pengaturan',
+                'items' => self::getSettingsItems(),
             ],
             // Grup "Template" (getMainNavItems) & "Others" (getOthersItems) bawaan TailAdmin
             // sengaja disembunyikan dari sidebar; tambahkan kembali di sini bila dibutuhkan.

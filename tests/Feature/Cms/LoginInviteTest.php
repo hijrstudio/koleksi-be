@@ -132,7 +132,7 @@ test('the job skips a member who changed the password after the blast, and a fai
 });
 
 test('only admins with members.notify can open or send the login blast', function () {
-    $member = User::factory()->create();
+    $member = cmsUser();
 
     $this->actingAs($member)->get(route('members.login-invites'))->assertForbidden();
     $this->actingAs($member)->post(route('members.login-invites.send'), ['limit' => 1])->assertForbidden();

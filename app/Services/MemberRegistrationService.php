@@ -207,11 +207,11 @@ class MemberRegistrationService
             ->exists();
     }
 
-    /** Admin CMS yang dikabari anggota baru: super-admin & yang boleh melihat daftar member. */
+    /** Admin CMS (aktif) yang dikabari anggota baru: super-admin & yang boleh melihat daftar member. */
     public function admins(): Collection
     {
-        return User::role('super-admin')->get()
-            ->merge(User::permission('members.view')->get())
+        return User::role('super-admin')->where('is_active', true)->get()
+            ->merge(User::permission('members.view')->where('is_active', true)->get())
             ->unique('id')
             ->values();
     }

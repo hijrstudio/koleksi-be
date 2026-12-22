@@ -140,7 +140,7 @@ test('online, imported or other-member dues cannot be cancelled', function () {
 });
 
 test('admins without members.update cannot record or cancel', function () {
-    $viewer = User::factory()->create();
+    $viewer = cmsUser();
     $viewer->givePermissionTo('members.view');
 
     $this->actingAs($viewer)->post(route('members.dues.store', $this->member), [

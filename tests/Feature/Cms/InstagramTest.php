@@ -200,7 +200,7 @@ test('disconnecting removes the token but keeps the synced posts', function () {
 });
 
 test('admins without site-settings permissions cannot see or change Instagram', function () {
-    $editor = User::factory()->create();
+    $editor = cmsUser();
     $this->actingAs($editor)->get(route('instagram.edit'))->assertForbidden();
     $this->actingAs($editor)->put(route('instagram.update'), ['token' => IG_TOKEN])->assertForbidden();
     $this->actingAs($editor)->post(route('instagram.sync'))->assertForbidden();

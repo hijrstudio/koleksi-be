@@ -43,7 +43,22 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * User CMS biasa: punya grup akses (wajib untuk masuk CMS) dengan permission tertentu saja.
+ * Dipakai untuk menguji "boleh masuk CMS tapi tidak punya hak di modul X" (403).
+ *
+ * @param  list<string>  $permissions
+ */
+function cmsUser(array $permissions = [], array $attributes = []): App\Models\User
 {
-    // ..
+    $role = Spatie\Permission\Models\Role::create([
+        'name' => 'grup-uji-'.Illuminate\Support\Str::lower(Illuminate\Support\Str::random(8)),
+        'guard_name' => 'web',
+    ]);
+    $role->syncPermissions($permissions);
+
+    $user = App\Models\User::factory()->create($attributes);
+    $user->assignRole($role);
+
+    return $user;
 }

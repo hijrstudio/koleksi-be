@@ -52,7 +52,7 @@ test('guest and users without permission cannot manage the catalog', function ()
     $this->get(route('vehicle-brands.index'))->assertRedirect(route('signin'));
     $this->get(route('vehicle-models.index'))->assertRedirect(route('signin'));
 
-    $user = User::factory()->create();
+    $user = cmsUser();
     $this->actingAs($user)->get(route('vehicle-brands.index'))->assertForbidden();
     $this->actingAs($user)->get(route('vehicle-models.index'))->assertForbidden();
     $this->actingAs($user)->post(route('vehicle-brands.store'), ['name' => 'X', 'is_active' => '1'])->assertForbidden();

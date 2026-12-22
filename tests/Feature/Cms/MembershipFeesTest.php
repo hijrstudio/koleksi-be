@@ -67,7 +67,7 @@ test('prices are validated and need the members.update permission', function () 
         $this->actingAs($this->admin)->put(route('members.fees.update'), $payload)->assertSessionHasErrors();
     }
 
-    $viewer = User::factory()->create();
+    $viewer = cmsUser();
     $viewer->givePermissionTo('members.view');
     expect($viewer->can('updateSettings', Member::class))->toBeFalse();
     $this->actingAs($viewer)->put(route('members.fees.update'), ['registration_fee' => 1, 'annual_fee' => 1])->assertForbidden();
