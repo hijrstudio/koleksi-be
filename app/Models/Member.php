@@ -70,15 +70,39 @@ class Member extends Authenticatable
     protected $fillable = [
         'no_lambung', 'nama_lengkap', 'nama_panggilan', 'photo_profile', 'email', 'no_hp',
         'tgl_lahir', 'jenis_kelamin', 'alamat', 'city_code', 'district_code',
-        'village_code', 'tgl_bergabung', 'has_vehicle', 'notes', 'password',
+        'village_code', 'kit_same_address', 'kit_address', 'tgl_bergabung', 'has_vehicle', 'notes', 'password',
         'must_change_password', 'profile_completed_at',
     ];
 
     protected $hidden = ['password', 'remember_token'];
 
+    protected static function booted(): void
+    {
+        // Alamat paket hanya disimpan kalau beda dengan domisili
+        static::saving(function (Member $member) {
+            if ($member->kit_same_address ?? true) {
+                $member->kit_address = null;
+            }
+        });
+    }
+
+    /** Alamat tujuan paket starter kit (teks), atau null kalau belum ada alamat sama sekali. */
+    public function kitShippingAddress(): ?string
+    {
+        if (! ($this->kit_same_address ?? true)) {
+            return $this->kit_address;
+        }
+
+        $this->loadMissing(['village:code,name', 'district:code,name', 'city:code,name']);
+        $parts = array_filter([$this->alamat, $this->village?->name, $this->district?->name, $this->city?->name]);
+
+        return $parts === [] ? null : implode(', ', $parts);
+    }
+
     protected function casts(): array
     {
         return [
+            'kit_same_address' => 'boolean',
             'tgl_lahir' => 'date',
             'tgl_bergabung' => 'date',
             'active_until' => 'date',

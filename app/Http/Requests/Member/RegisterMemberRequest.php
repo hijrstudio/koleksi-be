@@ -70,7 +70,11 @@ class RegisterMemberRequest extends FormRequest
             'tgl_lahir' => ['nullable', 'date_format:Y-m-d', 'after:1900-01-01', 'before:today'],
             'jenis_kelamin' => ['nullable', Rule::in(['L', 'P'])],
             'no_hp' => ['required', 'string', 'regex:/^08\d{7,12}$/', Rule::unique('members', 'no_hp')->where($notStale)],
-            'alamat' => ['nullable', 'string', 'max:500'],
+            'alamat' => ['nullable', 'required_if_accepted:kit_same_address', 'string', 'max:500'],
+
+            // Alamat paket starter kit: centang "sama dengan domisili", atau tulis alamat lengkap sendiri
+            'kit_same_address' => ['sometimes', 'boolean'],
+            'kit_address' => ['exclude_unless:kit_same_address,0,false', 'required', 'string', 'max:500'],
 
             // Wilayah bertingkat: kecamatan harus di kota terpilih, kelurahan di kecamatan terpilih
             'city_code' => ['nullable', 'string', Rule::exists('regencies', 'code')],
@@ -147,6 +151,7 @@ class RegisterMemberRequest extends FormRequest
             'plat_kode.regex' => 'Kode wilayah plat 1–2 huruf.',
             'plat_nomor.regex' => 'Nomor plat 1–4 angka.',
             'plat_seri.regex' => 'Huruf belakang plat 1–3 huruf.',
+            'alamat.required_if_accepted' => 'Alamat wajib diisi karena starter kit dikirim ke alamat domisili.',
             'tahun.between' => 'Tahun harus antara 1990 dan '.(now()->year + 1).'.',
             'documents.max' => 'Maksimal '.UpdateMemberProfileRequest::MAX_DOCUMENTS.' dokumen.',
             'documents.*.mimes' => 'Dokumen harus berupa JPG, PNG, WEBP, atau PDF.',
@@ -169,6 +174,7 @@ class RegisterMemberRequest extends FormRequest
             'jenis_kelamin' => 'jenis kelamin',
             'no_hp' => 'No. HP',
             'alamat' => 'alamat',
+            'kit_address' => 'alamat pengiriman starter kit',
             'city_code' => 'kota',
             'district_code' => 'kecamatan',
             'village_code' => 'kelurahan',

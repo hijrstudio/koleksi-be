@@ -132,6 +132,15 @@ test('registration stores an unverified member with vehicle and documents, then 
     Notification::assertSentTo($member, VerifyMemberRegistrationEmail::class);
 });
 
+test('registration stores the starter kit address and needs a home address when the kit goes there', function () {
+    register(['kit_same_address' => '1'])->assertJsonValidationErrors('alamat');
+    register(['kit_same_address' => '0'])->assertJsonValidationErrors('kit_address');
+
+    register(['kit_same_address' => '0', 'kit_address' => 'Jl. Kantor 3, Jakarta'])->assertCreated();
+    expect(Member::firstWhere('email', 'budi@example.com'))
+        ->kit_same_address->toBeFalse()->kit_address->toBe('Jl. Kantor 3, Jakarta');
+});
+
 test('chassis number and documents are optional, plate, brand and model are required', function () {
     register(['vin' => '', 'documents' => []])->assertCreated();
     register(['email' => 'sari@example.com', 'no_hp' => '081299998888', 'plat_nomor' => '5678', 'vin' => '', 'documents' => []])

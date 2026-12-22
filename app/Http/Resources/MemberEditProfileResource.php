@@ -36,6 +36,8 @@ class MemberEditProfileResource extends JsonResource
             'tgl_lahir' => $this->tgl_lahir?->toDateString(),
             'jenis_kelamin' => $this->jenis_kelamin,
             'alamat' => $this->alamat,
+            'kit_same_address' => $this->kit_same_address ?? true,
+            'kit_address' => $this->kit_address,
             'city' => $region($this->city),
             'district' => $region($this->district),
             'village' => $region($this->village),

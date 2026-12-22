@@ -29,7 +29,7 @@ class MemberProfileService
 
     private const PERSONAL = [
         'nama_lengkap', 'nama_panggilan', 'tgl_lahir', 'jenis_kelamin', 'no_hp', 'alamat',
-        'city_code', 'district_code', 'village_code',
+        'city_code', 'district_code', 'village_code', 'kit_same_address', 'kit_address',
     ];
 
     private const VEHICLE = [

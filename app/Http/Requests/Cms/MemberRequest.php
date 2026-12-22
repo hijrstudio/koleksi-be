@@ -103,6 +103,10 @@ class MemberRequest extends FormRequest
             'tgl_lahir' => ['nullable', 'date_format:Y-m-d', 'after:1900-01-01', 'before:today'],
             'jenis_kelamin' => ['nullable', Rule::in(['L', 'P'])],
             'alamat' => ['nullable', 'string', 'max:500'],
+
+            // Alamat paket starter kit: centang "sama dengan domisili", atau tulis alamat lengkap sendiri
+            'kit_same_address' => ['sometimes', 'boolean'],
+            'kit_address' => ['exclude_unless:kit_same_address,0,false', 'required', 'string', 'max:500'],
             'city_code' => ['nullable', 'string', Rule::exists('regencies', 'code')],
             'district_code' => ['nullable', 'string', Rule::exists('districts', 'code')->where('regency_code', (string) $this->input('city_code'))],
             'village_code' => ['nullable', 'string', Rule::exists('villages', 'code')->where('district_code', (string) $this->input('district_code'))],

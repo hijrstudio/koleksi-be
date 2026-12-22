@@ -14,6 +14,9 @@
         'Tgl Lahir' => $dateOrDash($member->tgl_lahir),
         'Jenis Kelamin' => ['L' => 'Laki-laki', 'P' => 'Perempuan'][$member->jenis_kelamin] ?? '—',
         'Alamat' => $member->alamat ?? '—',
+        'Alamat Starter Kit' => ($member->kit_same_address ?? true)
+            ? 'Sama dengan alamat domisili'.(($kit = $member->kitShippingAddress()) ? ': '.$kit : ' (belum diisi)')
+            : ($member->kit_address ?? '—'),
         'Profil' => $member->profile_completed_at ? 'Lengkap' : 'Belum dilengkapi',
         'Login terakhir' => $member->last_login_at?->translatedFormat('d M Y H:i') ?? 'Belum pernah',
     ];

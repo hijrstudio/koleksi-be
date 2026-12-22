@@ -25,7 +25,7 @@ class MemberAdminService
 {
     private const PERSONAL = [
         'nama_lengkap', 'nama_panggilan', 'email', 'no_hp', 'tgl_lahir', 'jenis_kelamin', 'alamat',
-        'city_code', 'district_code', 'village_code', 'tgl_bergabung', 'notes',
+        'city_code', 'district_code', 'village_code', 'kit_same_address', 'kit_address', 'tgl_bergabung', 'notes',
     ];
 
     private const VEHICLE = [
@@ -38,6 +38,7 @@ class MemberAdminService
         'no_lambung' => 'No. lambung', 'nama_lengkap' => 'nama lengkap', 'nama_panggilan' => 'nama panggilan',
         'email' => 'e-mail', 'no_hp' => 'No. HP', 'tgl_lahir' => 'tanggal lahir', 'jenis_kelamin' => 'jenis kelamin',
         'alamat' => 'alamat', 'city_code' => 'kota', 'district_code' => 'kecamatan', 'village_code' => 'kelurahan',
+        'kit_same_address' => 'alamat starter kit', 'kit_address' => 'alamat starter kit',
         'tgl_bergabung' => 'tanggal bergabung', 'notes' => 'catatan', 'has_vehicle' => 'kepemilikan kendaraan',
         'password' => 'kata sandi',
     ];

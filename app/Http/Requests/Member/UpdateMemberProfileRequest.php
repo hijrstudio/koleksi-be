@@ -65,6 +65,10 @@ class UpdateMemberProfileRequest extends FormRequest
             'no_hp' => ['required', 'string', 'regex:/^08\d{7,12}$/', Rule::unique('members', 'no_hp')->ignore($member->id)],
             'alamat' => ['nullable', 'string', 'max:500'],
 
+            // Alamat paket starter kit: centang "sama dengan domisili", atau tulis alamat lengkap sendiri
+            'kit_same_address' => ['sometimes', 'boolean'],
+            'kit_address' => ['exclude_unless:kit_same_address,0,false', 'required', 'string', 'max:500'],
+
             // Foto profil (opsional). SVG/GIF ditolak; gambar di-encode ulang ke WebP 512px (App\Support\ProfilePhoto).
             'photo' => ['nullable', 'file', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.self::MAX_PHOTO_KB,
                 'dimensions:min_width=200,min_height=200,max_width=6000,max_height=6000'],
@@ -170,6 +174,7 @@ class UpdateMemberProfileRequest extends FormRequest
             'jenis_kelamin' => 'jenis kelamin',
             'no_hp' => 'No. HP',
             'alamat' => 'alamat',
+            'kit_address' => 'alamat pengiriman starter kit',
             'city_code' => 'kota',
             'district_code' => 'kecamatan',
             'village_code' => 'kelurahan',

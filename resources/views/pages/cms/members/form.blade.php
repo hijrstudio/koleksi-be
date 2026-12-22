@@ -311,6 +311,22 @@
                         <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p>
                     @enderror
                 </div>
+                <div class="md:col-span-3" x-data="{ same: @js((bool) old('kit_same_address', $member->kit_same_address ?? true)) }">
+                    <span class="{{ $labelClass }}">Alamat Pengiriman Starter Kit</span>
+                    <input type="hidden" name="kit_same_address" value="0" />
+                    <label class="flex cursor-pointer items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                        <input type="checkbox" name="kit_same_address" value="1" x-model="same" class="accent-brand-500 h-4 w-4" />
+                        Sama dengan alamat domisili
+                    </label>
+                    <div x-show="!same" x-cloak class="mt-3">
+                        <textarea id="kit_address" name="kit_address" rows="3" maxlength="500" :disabled="same" aria-label="Alamat pengiriman starter kit"
+                            placeholder="Alamat lengkap: jalan, nomor, RT/RW, kelurahan, kecamatan, kota, kode pos"
+                            class="shadow-theme-xs focus:border-brand-300 focus:ring-brand-500/10 w-full rounded-lg border bg-transparent px-4 py-2.5 text-sm text-gray-800 focus:ring-3 focus:outline-hidden dark:bg-gray-900 dark:text-white/90 {{ $border('kit_address') }}">{{ $val('kit_address', $member->kit_address) }}</textarea>
+                    </div>
+                    @error('kit_address')
+                        <p class="text-error-500 mt-1.5 text-theme-xs">{{ $message }}</p>
+                    @enderror
+                </div>
             </div>
         </div>
 
