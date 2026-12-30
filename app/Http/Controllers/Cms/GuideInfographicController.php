@@ -76,23 +76,37 @@ class GuideInfographicController extends Controller
     {
         Gate::authorize('delete', $guideInfographic);
 
-        $image = $guideInfographic->image;
+        $images = array_filter([$guideInfographic->image, ...$guideInfographic->galleryPaths()]);
         $guideInfographic->delete();
-        Storage::disk(GuideInfographic::DISK)->delete($image);
+        Storage::disk(GuideInfographic::DISK)->delete($images);
 
         return redirect()->route('guide-infographics.index')->with('success', 'Infografis berhasil dihapus.');
     }
 
     private function save(GuideInfographicRequest $request, GuideInfographic $infographic): void
     {
+        $directory = GuideInfographic::DIRECTORY.'/'.now()->format('Y/m');
         $oldImage = $infographic->image;
-        $newImage = $request->hasFile('image')
-            ? $request->file('image')->store(GuideInfographic::DIRECTORY.'/'.now()->format('Y/m'), GuideInfographic::DISK)
-            : null;
+        $oldGallery = $infographic->galleryPaths();
+        $keptGallery = $request->galleryPathsToKeep();
+
+        // Upload di luar transaksi; jika gagal di tengah jalan, file yang sudah terunggah dibersihkan
+        $newImage = null;
+        $newGallery = [];
 
         try {
-            DB::transaction(function () use ($request, $infographic, $newImage) {
+            if ($request->hasFile('image')) {
+                $newImage = $request->file('image')->store($directory, GuideInfographic::DISK);
+            }
+
+            foreach ($request->file('gallery', []) as $file) {
+                $newGallery[] = $file->store($directory, GuideInfographic::DISK);
+            }
+
+            DB::transaction(function () use ($request, $infographic, $newImage, $keptGallery, $newGallery) {
                 $infographic->fill($request->infographicData());
+                $gallery = [...$keptGallery, ...$newGallery];
+                $infographic->gallery = $gallery === [] ? null : $gallery;
 
                 if ($newImage) {
                     $infographic->image = $newImage;
@@ -101,16 +115,18 @@ class GuideInfographicController extends Controller
                 $infographic->save();
             });
         } catch (Throwable $e) {
-            if ($newImage) {
-                Storage::disk(GuideInfographic::DISK)->delete($newImage);
-            }
+            Storage::disk(GuideInfographic::DISK)->delete(array_filter([$newImage, ...$newGallery]));
 
             throw $e;
         }
 
         // Gambar lama baru dihapus setelah data baru tersimpan
+        $obsolete = array_values(array_diff($oldGallery, $keptGallery));
         if ($newImage && $oldImage) {
-            Storage::disk(GuideInfographic::DISK)->delete($oldImage);
+            $obsolete[] = $oldImage;
+        }
+        if ($obsolete) {
+            Storage::disk(GuideInfographic::DISK)->delete($obsolete);
         }
     }
 

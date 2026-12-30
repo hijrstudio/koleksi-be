@@ -30,6 +30,8 @@ class GuideInfographicCardResource extends JsonResource
                 ],
             ]),
             'image' => $this->image_url,
+            // Semua gambar berurutan (gambar utama dulu); lebih dari 1 = slider di popup website
+            'images' => $this->imageUrls(),
             'published_at' => $this->created_at?->toIso8601String(),
         ];
     }

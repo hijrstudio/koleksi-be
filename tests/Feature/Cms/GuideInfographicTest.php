@@ -160,3 +160,86 @@ test('policy follows guide-infographics.* permissions for non super admin roles'
         ->and($editor->can('create', GuideInfographic::class))->toBeFalse()
         ->and($editor->can('delete', $infographic))->toBeFalse();
 });
+
+test('admins add, keep and remove additional images in order', function () {
+    $this->actingAs($this->admin)->post(route('guide-infographics.store'), infographicPayload([
+        'gallery' => [
+            UploadedFile::fake()->image('slide-2.png', 1080, 1350),
+            UploadedFile::fake()->image('slide-3.jpg', 1080, 1350),
+        ],
+    ]))->assertSessionHasNoErrors();
+
+    $infographic = GuideInfographic::sole();
+    [$second, $third] = $infographic->galleryPaths();
+    Storage::disk(GuideInfographic::DISK)->assertExists([$infographic->image, $second, $third]);
+    expect($infographic->imageUrls())->toHaveCount(3)
+        ->and($infographic->imageUrls()[0])->toBe($infographic->image_url);
+
+    $this->actingAs($this->admin)->get(route('guide-infographics.edit', $infographic))->assertOk()->assertSee('Gambar tambahan');
+    $this->actingAs($this->admin)->get(route('guide-infographics.index'))->assertOk()->assertSee('3 gambar');
+
+    // Hapus slide 2, tambah satu gambar baru di belakang; gambar utama tetap
+    $this->actingAs($this->admin)->put(route('guide-infographics.update', $infographic), infographicPayload([
+        'image' => null,
+        'remove_gallery' => [$second],
+        'gallery' => [UploadedFile::fake()->image('slide-4.webp', 1080, 1350)],
+    ]))->assertSessionHasNoErrors();
+
+    $infographic->refresh();
+    expect($infographic->galleryPaths())->toHaveCount(2)
+        ->and($infographic->galleryPaths()[0])->toBe($third);
+    Storage::disk(GuideInfographic::DISK)->assertMissing($second);
+    Storage::disk(GuideInfographic::DISK)->assertExists($infographic->galleryPaths());
+
+    // Hapus semua gambar tambahan → kembali satu gambar
+    $this->actingAs($this->admin)->put(route('guide-infographics.update', $infographic), infographicPayload([
+        'image' => null,
+        'remove_gallery' => $infographic->galleryPaths(),
+    ]))->assertSessionHasNoErrors();
+
+    expect($infographic->fresh()->gallery)->toBeNull();
+
+    // Delete membersihkan semua file
+    $this->actingAs($this->admin)->post(route('guide-infographics.store'), infographicPayload([
+        'gallery' => [UploadedFile::fake()->image('x.png', 100, 100)],
+    ]));
+    $other = GuideInfographic::latest('id')->first();
+    $files = [$other->image, ...$other->galleryPaths()];
+    $this->actingAs($this->admin)->delete(route('guide-infographics.destroy', $other));
+    Storage::disk(GuideInfographic::DISK)->assertMissing($files);
+});
+
+test('additional images are validated and capped', function () {
+    $this->actingAs($this->admin)->post(route('guide-infographics.store'), infographicPayload([
+        'gallery' => [UploadedFile::fake()->create('x.svg', 5, 'image/svg+xml')],
+    ]))->assertSessionHasErrors('gallery.0');
+
+    $this->actingAs($this->admin)->post(route('guide-infographics.store'), infographicPayload([
+        'gallery' => array_map(fn ($i) => UploadedFile::fake()->image("g$i.png", 10, 10), range(1, GuideInfographic::MAX_IMAGES)),
+    ]))->assertSessionHasErrors('gallery');
+
+    expect(GuideInfographic::count())->toBe(0);
+
+    // Sudah 9 gambar tambahan → tidak bisa tambah lagi tanpa menghapus
+    $this->actingAs($this->admin)->post(route('guide-infographics.store'), infographicPayload([
+        'gallery' => array_map(fn ($i) => UploadedFile::fake()->image("g$i.png", 10, 10), range(1, GuideInfographic::MAX_IMAGES - 1)),
+    ]))->assertSessionHasNoErrors();
+    $infographic = GuideInfographic::sole();
+
+    $this->actingAs($this->admin)->put(route('guide-infographics.update', $infographic), infographicPayload([
+        'image' => null,
+        'gallery' => [UploadedFile::fake()->image('extra.png', 10, 10)],
+    ]))->assertSessionHasErrors('gallery');
+
+    $this->actingAs($this->admin)->put(route('guide-infographics.update', $infographic), infographicPayload([
+        'image' => null,
+        'remove_gallery' => [$infographic->galleryPaths()[0]],
+        'gallery' => [UploadedFile::fake()->image('extra.png', 10, 10)],
+    ]))->assertSessionHasNoErrors();
+
+    // Path yang bukan milik infografis ini ditolak (tidak bisa menghapus file lain)
+    $this->actingAs($this->admin)->put(route('guide-infographics.update', $infographic), infographicPayload([
+        'image' => null,
+        'remove_gallery' => ['about-us/rahasia.pdf'],
+    ]))->assertSessionHasErrors('remove_gallery.0');
+});

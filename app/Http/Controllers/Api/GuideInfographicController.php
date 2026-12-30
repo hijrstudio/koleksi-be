@@ -28,7 +28,7 @@ class GuideInfographicController extends Controller
         $categoryId = $request->validated('category');
 
         $infographics = GuideInfographic::query()
-            ->select(['id', 'guide_category_id', 'title', 'image', 'created_at'])
+            ->select(['id', 'guide_category_id', 'title', 'image', 'gallery', 'created_at'])
             ->visible()
             ->with('category:id,name')
             ->when($categoryId, fn (Builder $q) => $q->where('guide_category_id', $categoryId))

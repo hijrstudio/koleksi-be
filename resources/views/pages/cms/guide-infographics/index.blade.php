@@ -73,6 +73,9 @@
                                     class="block h-20 w-16 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800">
                                     <img src="{{ $infographic->image_url }}" alt="" class="h-full w-full object-cover object-top" loading="lazy" />
                                 </a>
+                                @if ($extra = count($infographic->galleryPaths()))
+                                    <p class="mt-1 text-theme-xs text-gray-500 dark:text-gray-400">{{ $extra + 1 }} gambar</p>
+                                @endif
                             </td>
                             <td class="max-w-md px-5 py-4">
                                 <p class="text-theme-sm font-medium text-gray-800 dark:text-white/90">

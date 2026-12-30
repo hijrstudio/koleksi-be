@@ -73,3 +73,16 @@ test('categories only include published categories that have published infograph
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.name.id', 'Teknologi');
 });
+
+test('index returns all images in order, main image first', function () {
+    infographic(['image' => 'guide-infographics/a.png', 'gallery' => ['guide-infographics/b.png', 'guide-infographics/c.png']]);
+    infographic(['image' => 'guide-infographics/single.png', 'created_at' => now()->subDay()]);
+
+    $res = $this->withToken('test-token')->getJson(route('api.v1.guides.infographics.index'))->assertOk();
+
+    $images = $res->json('data.0.images');
+    expect($images)->toHaveCount(3)
+        ->and($images[0])->toEndWith('a.png')->toBe($res->json('data.0.image'))
+        ->and($images[2])->toEndWith('c.png')
+        ->and($res->json('data.1.images'))->toHaveCount(1);
+});

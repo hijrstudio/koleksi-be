@@ -20,6 +20,9 @@ class GuideInfographic extends Model
 
     public const DIRECTORY = 'guide-infographics';
 
+    /** Jumlah gambar maksimal per infografis (gambar utama + gambar tambahan). */
+    public const MAX_IMAGES = 10;
+
     /**
      * created_by / updated_by sengaja tidak fillable: diisi otomatis oleh TracksAuthor.
      *
@@ -29,6 +32,7 @@ class GuideInfographic extends Model
         'guide_category_id',
         'title',
         'image',
+        'gallery',
         'status',
     ];
 
@@ -43,6 +47,7 @@ class GuideInfographic extends Model
     {
         return [
             'title' => 'array',
+            'gallery' => 'array',
             'status' => ContentStatus::class,
         ];
     }
@@ -57,6 +62,31 @@ class GuideInfographic extends Model
         return Attribute::get(fn () => $this->image
             ? Storage::disk(self::DISK)->url($this->image)
             : null);
+    }
+
+    /**
+     * Path gambar tambahan (urutan slide setelah gambar utama).
+     *
+     * @return list<string>
+     */
+    public function galleryPaths(): array
+    {
+        return array_values(array_filter($this->gallery ?? [], 'is_string'));
+    }
+
+    /**
+     * URL semua gambar berurutan: gambar utama dulu, lalu gambar tambahan.
+     *
+     * @return list<string>
+     */
+    public function imageUrls(): array
+    {
+        $disk = Storage::disk(self::DISK);
+
+        return array_map(
+            fn (string $path) => $disk->url($path),
+            array_values(array_filter([$this->image, ...$this->galleryPaths()]))
+        );
     }
 
     /**
